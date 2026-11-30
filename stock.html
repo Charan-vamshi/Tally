@@ -31,30 +31,6 @@
   <!-- Main Viewport -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
-    <!-- Metrics Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Products</p>
-        <p id="stat-total-products" class="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1">0</p>
-        <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Synced with PostgreSQL</span>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Fertilizer Bags in Stock</p>
-        <p id="stat-total-bags" class="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono mt-1">0 <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Bags</span></p>
-        <span class="text-[11px] text-slate-500 dark:text-slate-400">Active Stock</span>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Pesticides (Liquid)</p>
-        <p id="stat-total-bottles" class="text-2xl font-bold text-indigo-700 dark:text-indigo-400 font-mono mt-1">0 <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Units</span></p>
-        <span class="text-[11px] text-slate-500 dark:text-slate-400">Active Stock</span>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/30 dark:bg-rose-950/20 shadow-sm">
-        <p class="text-xs font-medium text-rose-700 dark:text-rose-400">Low Stock Alert</p>
-        <p id="stat-low-stock" class="text-2xl font-bold text-rose-600 dark:text-rose-400 font-mono mt-1">0 <span class="text-xs font-normal text-rose-500 dark:text-rose-400">items</span></p>
-        <span class="text-[11px] text-slate-500 dark:text-slate-400">Threshold: &le;10 units</span>
-      </div>
-    </div>
-
     <!-- Action Bar: Search & Quick Add -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
       <div class="flex items-center gap-2">
@@ -302,7 +278,9 @@
     }
 
     function updateStockMetrics() {
-      document.getElementById('stat-total-products').textContent = products.length;
+      const totalEl = document.getElementById('stat-total-products');
+      if (!totalEl) return;
+      totalEl.textContent = products.length;
       let bags = 0, bottles = 0, low = 0;
       products.forEach(p => {
         const isFert = (p.category || '').toLowerCase().startsWith('fert');
@@ -310,9 +288,12 @@
         else bottles += parseInt(p.stock || 0);
         if (p.stock <= 10) low++;
       });
-      document.getElementById('stat-total-bags').innerHTML = `${bags} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Bags</span>`;
-      document.getElementById('stat-total-bottles').innerHTML = `${bottles} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Units</span>`;
-      document.getElementById('stat-low-stock').innerHTML = `${low} <span class="text-xs font-normal text-rose-500 dark:text-rose-400">items</span>`;
+      const bagsEl = document.getElementById('stat-total-bags');
+      if (bagsEl) bagsEl.innerHTML = `${bags} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Bags</span>`;
+      const botEl = document.getElementById('stat-total-bottles');
+      if (botEl) botEl.innerHTML = `${bottles} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Units</span>`;
+      const lowEl = document.getElementById('stat-low-stock');
+      if (lowEl) lowEl.innerHTML = `${low} <span class="text-xs font-normal text-rose-500 dark:text-rose-400">items</span>`;
     }
 
     function onCategoryChange() {
