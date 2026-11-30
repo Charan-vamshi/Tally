@@ -843,7 +843,11 @@ const server = http.createServer(async (req, res) => {
       ]);
 
       for (const item of b.items) {
-        await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2 AND vendor_id = $3', [item.qty, item.id, currentVendor]);
+        if (item.id) {
+          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2 AND vendor_id = $3', [item.qty, item.id, currentVendor]);
+        } else if (item.name) {
+          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE LOWER(name) = LOWER($2) AND vendor_id = $3', [item.qty, item.name, currentVendor]);
+        }
       }
 
       if (b.paymentMode === 'Credit' && b.customerType === 'khata') {
