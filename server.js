@@ -133,6 +133,29 @@ async function initDatabase() {
       -- Allow each vendor to have their own sequential series (INV-001, etc.)
       ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_invoice_no_key;
 
+      -- Companies Master Directory per vendor
+      CREATE TABLE IF NOT EXISTS companies (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        code VARCHAR(10) NOT NULL,
+        vendor_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(vendor_id, code)
+      );
+
+      -- Stock Adjustments Log (Damage, loss, leakage, audit)
+      CREATE TABLE IF NOT EXISTS stock_adjustments (
+        id SERIAL PRIMARY KEY,
+        product_id INT NOT NULL,
+        qty INT NOT NULL,
+        reason VARCHAR(255) NOT NULL,
+        vendor_id INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS company_id INT;
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS company_code VARCHAR(10);
+
       CREATE TABLE IF NOT EXISTS system_migrations (
         key VARCHAR(100) PRIMARY KEY,
         applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -386,25 +409,214 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // GET Companies (Scoped to current vendor)
+  if (pathname === '/api/companies' && req.method === 'GET') {
+    if (!pool) return sendJson([]);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const r = await pool.query('SELECT id, name, code, created_at FROM companies WHERE vendor_id = $1 ORDER BY name ASC', [effectiveVendor]);
+    return sendJson(r.rows);
+  }
+
+  // POST Create Company
+  if (pathname === '/api/companies' && req.method === 'POST') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const b = await getBody(req);
+    const name = (b.name || '').trim();
+    const code = (b.code || '').trim().toUpperCase();
+
+    if (!name || !code) {
+      return sendJson({ error: 'Company name and short code are required' }, 400);
+    }
+    if (code.length < 2 || code.length > 5) {
+      return sendJson({ error: 'Company code must be 2 to 5 letters long (e.g. PJ, CR, BY)' }, 400);
+    }
+
+    try {
+      const r = await pool.query(
+        'INSERT INTO companies (name, code, vendor_id) VALUES ($1, $2, $3) RETURNING *',
+        [name, code, effectiveVendor]
+      );
+      return sendJson(r.rows[0], 201);
+    } catch (err) {
+      if (err.code === '23505') {
+        return sendJson({ error: `Company code "${code}" already exists in your store. Please use a unique code.` }, 409);
+      }
+      return sendJson({ error: err.message }, 500);
+    }
+  }
+
   // GET Products (Scoped to current vendor)
   if (pathname === '/api/products' && req.method === 'GET') {
     if (!pool) return sendJson([]);
     const vId = getVendorId();
-    const q = vId > 0
-      ? 'SELECT id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock FROM products WHERE vendor_id = $1 ORDER BY name ASC'
-      : 'SELECT id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock FROM products ORDER BY id DESC';
-    const params = vId > 0 ? [vId] : [];
-    const r = await pool.query(q, params);
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const q = 'SELECT id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock, company_id as "companyId", company_code as "companyCode" FROM products WHERE vendor_id = $1 ORDER BY name ASC';
+    const r = await pool.query(q, [effectiveVendor]);
     return sendJson(r.rows);
   }
 
-  // POST Create Product (Tagged with current vendor)
+  // POST Stock Inward (Add new or merge with existing & update prices)
+  if (pathname === '/api/products/inward' && req.method === 'POST') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const b = await getBody(req);
+
+    const baseName = (b.baseName || b.name || '').trim();
+    const companyCode = (b.companyCode || '').trim().toUpperCase();
+    const companyId = b.companyId ? parseInt(b.companyId) : null;
+    const category = b.category || 'Fertilizer';
+    const unit = b.unit || (category === 'Fertilizer' ? 'Bag' : 'Bottle');
+    const hsn = (b.hsn || '').trim() || (category === 'Fertilizer' ? '3102' : '3808');
+    const gst = parseFloat(b.gst !== undefined ? b.gst : (category === 'Fertilizer' ? 5 : 18));
+    const purchasePrice = parseFloat(b.purchasePrice || 0);
+    const price = parseFloat(b.price || 0);
+    const inwardQty = parseInt(b.inwardQty || b.stock || 0);
+
+    if (!baseName) return sendJson({ error: 'Product name is required' }, 400);
+    if (inwardQty <= 0) return sendJson({ error: 'Inward quantity must be greater than 0' }, 400);
+
+    // Full name format: Product - CODE (e.g. Urea 45kg - PJ)
+    const fullName = companyCode ? `${baseName} - ${companyCode}` : baseName;
+
+    // Check if product with this exact full name already exists in this store
+    const existing = await pool.query(
+      'SELECT id, name, stock, purchase_price, price FROM products WHERE LOWER(name) = LOWER($1) AND vendor_id = $2',
+      [fullName, effectiveVendor]
+    );
+
+    if (existing.rows.length > 0) {
+      // Existing product: merge stock and update to latest market prices
+      const existingProduct = existing.rows[0];
+      const newStock = existingProduct.stock + inwardQty;
+      const updateQ = `
+        UPDATE products 
+        SET stock = $1,
+            purchase_price = $2,
+            price = $3,
+            hsn = COALESCE(NULLIF($4, ''), hsn),
+            gst = $5,
+            unit = $6,
+            category = $7,
+            company_id = COALESCE($8, company_id),
+            company_code = COALESCE($9, company_code)
+        WHERE id = $10 AND vendor_id = $11
+        RETURNING id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock, company_id as "companyId", company_code as "companyCode"
+      `;
+      const updateRes = await pool.query(updateQ, [
+        newStock,
+        purchasePrice,
+        price,
+        hsn,
+        gst,
+        unit,
+        category,
+        companyId,
+        companyCode,
+        existingProduct.id,
+        effectiveVendor
+      ]);
+      return sendJson({ merged: true, product: updateRes.rows[0] });
+    } else {
+      // New product
+      const insertQ = `
+        INSERT INTO products (name, category, unit, hsn, gst, purchase_price, price, stock, vendor_id, company_id, company_code)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        RETURNING id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock, company_id as "companyId", company_code as "companyCode"
+      `;
+      const insertRes = await pool.query(insertQ, [
+        fullName,
+        category,
+        unit,
+        hsn,
+        gst,
+        purchasePrice,
+        price,
+        inwardQty,
+        effectiveVendor,
+        companyId,
+        companyCode
+      ]);
+      return sendJson({ merged: false, product: insertRes.rows[0] }, 201);
+    }
+  }
+
+  // PUT Update Product (Typos, HSN, Price, Unit fixes)
+  if (pathname.match(/^\/api\/products\/(\d+)$/) && req.method === 'PUT') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const b = await getBody(req);
+
+    const q = `
+      UPDATE products 
+      SET name = COALESCE($1, name),
+          category = COALESCE($2, category),
+          unit = COALESCE($3, unit),
+          hsn = COALESCE($4, hsn),
+          gst = COALESCE($5, gst),
+          purchase_price = COALESCE($6, purchase_price),
+          price = COALESCE($7, price),
+          stock = COALESCE($8, stock)
+      WHERE id = $9 AND vendor_id = $10
+      RETURNING id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock, company_id as "companyId", company_code as "companyCode"
+    `;
+    const params = [
+      b.name || null,
+      b.category || null,
+      b.unit || null,
+      b.hsn || null,
+      b.gst !== undefined && b.gst !== null ? parseFloat(b.gst) : null,
+      b.purchasePrice !== undefined && b.purchasePrice !== null ? parseFloat(b.purchasePrice) : null,
+      b.price !== undefined && b.price !== null ? parseFloat(b.price) : null,
+      b.stock !== undefined && b.stock !== null ? parseInt(b.stock) : null,
+      id,
+      effectiveVendor
+    ];
+    const r = await pool.query(q, params);
+    if (r.rows.length === 0) return sendJson({ error: 'Product not found' }, 404);
+    return sendJson(r.rows[0]);
+  }
+
+  // POST Deduct Stock (Damage, loss, leakage with logged reason)
+  if (pathname.match(/^\/api\/products\/(\d+)\/deduct-stock$/) && req.method === 'POST') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const b = await getBody(req);
+    const qty = parseInt(b.qty || 0);
+    const reason = (b.reason || 'Damaged').trim();
+
+    if (qty <= 0) return sendJson({ error: 'Quantity to deduct must be greater than 0' }, 400);
+
+    const updateRes = await pool.query(
+      'UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2 AND vendor_id = $3 RETURNING id, name, category, unit, hsn, gst, purchase_price as "purchasePrice", price, stock, company_id as "companyId", company_code as "companyCode"',
+      [qty, id, effectiveVendor]
+    );
+    if (updateRes.rows.length === 0) return sendJson({ error: 'Product not found' }, 404);
+
+    // Record adjustment entry in log
+    await pool.query(
+      'INSERT INTO stock_adjustments (product_id, qty, reason, vendor_id) VALUES ($1, $2, $3, $4)',
+      [id, -qty, reason, effectiveVendor]
+    );
+
+    return sendJson({ success: true, product: updateRes.rows[0], deducted: qty, reason });
+  }
+
+  // POST Legacy Create Product (Backward compatibility)
   if (pathname === '/api/products' && req.method === 'POST') {
     if (!pool) return sendJson({ error: 'DB not connected' }, 500);
     const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
     const b = await getBody(req);
     const q = `INSERT INTO products (name, category, unit, hsn, gst, purchase_price, price, stock, vendor_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`;
-    const r = await pool.query(q, [b.name, b.category, b.unit, b.hsn, b.gst, b.purchasePrice, b.price, b.stock, vId > 0 ? vId : 1]);
+    const r = await pool.query(q, [b.name, b.category, b.unit, b.hsn, b.gst, b.purchasePrice, b.price, b.stock, effectiveVendor]);
     return sendJson(r.rows[0], 201);
   }
 
