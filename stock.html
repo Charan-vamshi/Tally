@@ -496,10 +496,34 @@
       }
       listEl.innerHTML = companies.map(c => `
         <div class="py-2 flex items-center justify-between">
-          <span class="font-medium text-slate-800 dark:text-slate-200">${c.name}</span>
-          <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">${c.code}</span>
+          <div class="flex items-center gap-2">
+            <span class="font-medium text-slate-800 dark:text-slate-200">${c.name}</span>
+            <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">${c.code}</span>
+          </div>
+          <button onclick="handleDeleteCompany(${c.id}, '${c.name.replace(/'/g, "\\'")}')" title="Delete Company" class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
       `).join('');
+      lucide.createIcons();
+    }
+
+    async function handleDeleteCompany(id, name) {
+      if (!confirm(`Delete company "${name}"?`)) return;
+      try {
+        const res = await fetch(`/api/companies/${id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders()
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          alert(data.error || 'Failed to delete company');
+          return;
+        }
+        await loadCompanies();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
     }
 
     // --- RENDER TABLES ---

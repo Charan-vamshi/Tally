@@ -189,6 +189,12 @@ async function initDatabase() {
       await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_test_data_clean_slate_20261130')");
       console.log('Successfully wiped old test invoices, products, farmers, and payments for clean slate.');
     }
+
+    const wipeCompCheck = await client.query("SELECT key FROM system_migrations WHERE key = 'wipe_test_companies_clean_slate'");
+    if (wipeCompCheck.rows.length === 0) {
+      await client.query("DELETE FROM companies");
+      await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_test_companies_clean_slate')");
+    }
     await client.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_vendor_invoice_no ON invoices (vendor_id, invoice_no)");
 
     client.release();
@@ -446,6 +452,17 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJson({ error: err.message }, 500);
     }
+  }
+
+  // DELETE Company
+  if (pathname.match(/^\/api\/companies\/(\d+)$/) && req.method === 'DELETE') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const r = await pool.query('DELETE FROM companies WHERE id = $1 AND vendor_id = $2 RETURNING id, name, code', [id, effectiveVendor]);
+    if (r.rows.length === 0) return sendJson({ error: 'Company not found' }, 404);
+    return sendJson({ success: true, deleted: r.rows[0] });
   }
 
   // GET Products (Scoped to current vendor)
