@@ -2,19 +2,35 @@
 // TALLY SHARED CLIENT UTILITY (public/js/shared.js)
 // =========================================================================
 
-// --- THEME MANAGEMENT ---
+// --- THEME MANAGEMENT (AUTO SUN-SYNCED: 6PM TO 6AM IS DARK MODE) ---
 function initTheme() {
+  const hour = new Date().getHours();
+  const isNight = hour >= 18 || hour < 6; // 6:00 PM to 6:00 AM IST
   const savedTheme = localStorage.getItem('theme');
-  if (savedTheme === 'dark') {
-    document.documentElement.classList.add('dark');
+  const manualDate = localStorage.getItem('theme_manual_date');
+  const todayDate = new Date().toISOString().slice(0, 10);
+
+  // If user manually toggled today, honor it; otherwise auto-sync with the clock
+  if (savedTheme && manualDate === todayDate) {
+    if (savedTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
   } else {
-    document.documentElement.classList.remove('dark');
+    // Auto sunset mode: Evening 6 PM to morning 6 AM is Dark Mode
+    if (isNight) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
   }
 }
 
 function toggleTheme() {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  localStorage.setItem('theme_manual_date', new Date().toISOString().slice(0, 10));
 }
 
 // Run theme check immediately

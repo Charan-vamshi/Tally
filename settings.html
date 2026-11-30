@@ -22,6 +22,22 @@
       }
     };
   </script>
+  <script>
+    (function() {
+      try {
+        const h = new Date().getHours();
+        const isNight = h >= 18 || h < 6;
+        const saved = localStorage.getItem('theme');
+        const manualDate = localStorage.getItem('theme_manual_date');
+        const today = new Date().toISOString().slice(0, 10);
+        if (saved && manualDate === today) {
+          if (saved === 'dark') document.documentElement.classList.add('dark');
+        } else if (isNight) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch(e) {}
+    })();
+  </script>
   <style>
     #preview-drawer {
       width: 440px;
