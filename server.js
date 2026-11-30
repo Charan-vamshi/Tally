@@ -155,6 +155,17 @@ async function initDatabase() {
       await client.query("INSERT INTO system_migrations (key) VALUES ('renumber_test_invoices_inv_001')");
       console.log('Successfully renumbered existing test invoices starting from INV-001 per vendor.');
     }
+
+    // One-time clean wipe of test data: bills, products/stock, farmers, khata payments
+    const wipeCheck = await client.query("SELECT key FROM system_migrations WHERE key = 'wipe_test_data_clean_slate_20261130'");
+    if (wipeCheck.rows.length === 0) {
+      await client.query("DELETE FROM invoices");
+      await client.query("DELETE FROM farmer_payments");
+      await client.query("DELETE FROM farmers");
+      await client.query("DELETE FROM products");
+      await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_test_data_clean_slate_20261130')");
+      console.log('Successfully wiped old test invoices, products, farmers, and payments for clean slate.');
+    }
     await client.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_vendor_invoice_no ON invoices (vendor_id, invoice_no)");
 
     client.release();
