@@ -613,7 +613,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (b.paymentMode === 'Credit' && b.customerType === 'khata') {
-        const lastTx = `Today (Udhar +₹${b.grandTotal})`;
+        const lastTx = `Today (Credit +₹${b.grandTotal})`;
         await client.query('UPDATE farmers SET outstanding = outstanding + $1, last_tx = $2 WHERE name = $3 AND vendor_id = $4', [b.grandTotal, lastTx, b.customerName, currentVendor]);
       }
 

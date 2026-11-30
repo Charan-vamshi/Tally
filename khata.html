@@ -100,17 +100,18 @@
 
       /* A5 PAPER MODE (Direct A5 Paper Sheet: 148mm x 210mm) */
       body.print-mode-a5 #bill-detail-modal {
-        width: 148mm !important;
+        width: 100% !important;
         max-width: 148mm !important;
         margin: 0 auto !important;
-        padding: 4mm 4mm 0 4mm !important;
+        padding: 4mm !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
       body.print-mode-a5 .print-bill-box {
         width: 100% !important;
-        min-height: 185mm !important;
-        max-height: 200mm !important;
+        height: auto !important;
         box-sizing: border-box !important;
-        padding: 3mm !important;
+        padding: 3mm 4mm !important;
         font-size: 11px !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
@@ -127,7 +128,7 @@
         padding: 2.5px 3.5px !important;
       }
       body.print-mode-a5 .print-bill-box .sig-spacer {
-        height: 36px !important;
+        height: 28px !important;
       }
 
       /* FULL A4 MODE (Full Sheet: For 5+ items or large bills) */
@@ -177,7 +178,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
       <div class="flex items-center gap-6">
         <div>
-          <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Total Outstanding Udhar</span>
+          <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Total Outstanding Credit</span>
           <p id="stat-total-udhar" class="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono">₹0.00</p>
         </div>
         <div class="border-l border-slate-200 dark:border-slate-800 pl-6">
@@ -272,7 +273,7 @@
                 <span class="text-[11px] font-medium text-slate-400">Show:</span>
                 <select id="tx-filter-select" onchange="applyTransactionFilter()" class="px-3 py-1 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 font-semibold cursor-pointer">
                   <option value="ALL">All Transactions</option>
-                  <option value="UDHAR">Udhar Bills Only</option>
+                  <option value="UDHAR">Credit Bills Only</option>
                   <option value="PAID_BILLS">Paid Bills Only</option>
                   <option value="REPAYMENTS">Repayments Only</option>
                 </select>
@@ -383,7 +384,7 @@
             <p class="font-bold text-slate-900 uppercase text-[10px] tracking-wider mb-0.5">Invoice Details:</p>
             <p><strong>Invoice No:</strong> <span id="detail-bill-no" class="font-mono font-bold">-</span></p>
             <p><strong>Date:</strong> <span id="detail-bill-date">-</span></p>
-            <p><strong>Payment Mode:</strong> <span id="detail-bill-mode" class="font-semibold uppercase text-rose-600">Credit / Udhar</span></p>
+            <p><strong>Payment Mode:</strong> <span id="detail-bill-mode" class="font-semibold uppercase text-rose-600">Credit</span></p>
           </div>
         </div>
 
@@ -744,7 +745,7 @@
         if (isBill && isCredit) {
           // Udhar Bill (Credit)
           iconHtml = `<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="receipt" class="w-5 h-5"></i></div>`;
-          badgeHtml = `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Udhar Bill</span>`;
+          badgeHtml = `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">Credit Bill</span>`;
           amountHtml = `<span class="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">+₹${tx.amount.toFixed(2)}</span>`;
           subAmtHtml = `<span class="block text-[10px] text-slate-400 font-mono">Added to due</span>`;
         } else if (isBill && !isCredit) {
@@ -822,7 +823,7 @@
       const isCredit = (tx.isCredit === true || tx.paymentMode === 'Credit');
       const modeEl = document.getElementById('detail-bill-mode');
       if (modeEl) {
-        modeEl.textContent = isCredit ? 'Credit / Udhar' : `${tx.paymentMode || 'Cash'} (PAID)`;
+        modeEl.textContent = isCredit ? 'Credit' : `${tx.paymentMode || 'Cash'} (PAID)`;
         modeEl.className = isCredit ? 'font-semibold uppercase text-rose-600' : 'font-semibold uppercase text-emerald-600';
       }
       document.getElementById('detail-bill-cust').textContent = farmer.name || '-';

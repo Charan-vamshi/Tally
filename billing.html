@@ -101,17 +101,18 @@
 
       /* A5 PAPER MODE (Direct A5 Paper Sheet: 148mm x 210mm) */
       body.print-mode-a5 #print-invoice-modal {
-        width: 148mm !important;
+        width: 100% !important;
         max-width: 148mm !important;
         margin: 0 auto !important;
-        padding: 4mm 4mm 0 4mm !important;
+        padding: 4mm !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
       body.print-mode-a5 .print-bill-box {
         width: 100% !important;
-        min-height: 185mm !important;
-        max-height: 200mm !important;
+        height: auto !important;
         box-sizing: border-box !important;
-        padding: 3mm !important;
+        padding: 3mm 4mm !important;
         font-size: 11px !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
@@ -128,7 +129,7 @@
         padding: 2.5px 3.5px !important;
       }
       body.print-mode-a5 .print-bill-box .sig-spacer {
-        height: 36px !important;
+        height: 28px !important;
       }
 
       /* FULL A4 MODE (Full Sheet: For 5+ items or large bills) */
@@ -308,7 +309,7 @@
                 <button type="button" onclick="setPaymentMode('Cash')" id="pay-mode-Cash" class="pay-btn py-1.5 rounded-lg border text-center font-medium bg-emerald-600 text-white border-emerald-600 shadow-sm transition">Cash</button>
                 <button type="button" onclick="setPaymentMode('UPI')" id="pay-mode-UPI" class="pay-btn py-1.5 rounded-lg border text-center font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition">UPI</button>
                 <button type="button" onclick="setPaymentMode('Card')" id="pay-mode-Card" class="pay-btn py-1.5 rounded-lg border text-center font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition">Card</button>
-                <button type="button" onclick="setPaymentMode('Credit')" id="pay-mode-Credit" class="pay-btn py-1.5 rounded-lg border text-center font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition text-rose-600 dark:text-rose-400">Udhar</button>
+                <button type="button" onclick="setPaymentMode('Credit')" id="pay-mode-Credit" class="pay-btn py-1.5 rounded-lg border text-center font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition text-rose-600 dark:text-rose-400">Credit</button>
               </div>
             </div>
 
