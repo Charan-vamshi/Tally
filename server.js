@@ -366,7 +366,7 @@ const server = http.createServer(async (req, res) => {
       const dbRes = await pool.query('SELECT NOW() as db_time, current_database() as db_name;');
       return sendJson({
         status: 'ok',
-        database: 'Connected to Neon PostgreSQL',
+        database: 'Connected to PostgreSQL Database',
         database_name: dbRes.rows[0].db_name,
         database_time: dbRes.rows[0].db_time
       });
