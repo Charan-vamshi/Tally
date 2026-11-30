@@ -31,21 +31,29 @@
   <!-- Main Viewport -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
-    <!-- Action Bar: Search & Quick Add -->
+    <!-- Action Bar: Search & Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-      <div class="flex items-center gap-2">
-        <span class="text-sm font-bold text-slate-900 dark:text-white">Store Inventory</span>
+      <div class="flex items-center gap-3">
+        <div>
+          <h1 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <span>Store Inventory</span>
+            <span id="total-inventory-badge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono font-semibold">0 items</span>
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Track stock inward, company codes, and damage write-offs</p>
+        </div>
       </div>
       <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
         <div class="relative flex-1 sm:w-64">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5"></i>
-          <input type="text" id="stock-search" oninput="filterStockTable()" placeholder="Search fertilizers or pesticides..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
+          <input type="text" id="stock-search" oninput="filterStockTable()" placeholder="Search product, HSN, or company code..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
         </div>
-        <button onclick="openNewProductModal('Fertilizer')" class="px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1 transition cursor-pointer">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Fertilizer
+        <button onclick="openInwardModal()" class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm">
+          <i data-lucide="package-plus" class="w-4 h-4"></i>
+          <span>+ Inward Stock</span>
         </button>
-        <button onclick="openNewProductModal('Pesticide')" class="px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg flex items-center gap-1 transition cursor-pointer">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Pesticide
+        <button onclick="openCompaniesModal()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg flex items-center gap-1.5 transition border border-slate-200 dark:border-slate-700 cursor-pointer">
+          <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span>Companies</span>
         </button>
         <button onclick="exportReportToCSV()" title="Export CSV" class="p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer">
           <i data-lucide="download" class="w-4 h-4"></i>
@@ -59,7 +67,7 @@
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
           <span class="text-sm font-bold text-emerald-950 dark:text-emerald-200">Fertilizers Inventory</span>
-          <span class="text-[11px] font-mono font-medium px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded">5% GST Fixed</span>
+          <span class="text-[11px] font-mono font-medium px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded">5% GST</span>
         </div>
         <span id="fert-count-badge" class="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">0 items</span>
       </div>
@@ -67,12 +75,12 @@
         <table class="w-full text-left text-xs">
           <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-medium border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th class="py-3 px-4">Product Name</th>
-              <th class="py-3 px-4 font-mono">HSN Code</th>
-              <th class="py-3 px-4 text-center">GST Rate</th>
-              <th class="py-3 px-4 text-right">Purchase Price</th>
+              <th class="py-3 px-4">Product & Company</th>
+              <th class="py-3 px-4 font-mono">HSN</th>
+              <th class="py-3 px-4 text-center">GST</th>
+              <th class="py-3 px-4 text-right">Cost Price</th>
               <th class="py-3 px-4 text-right">Selling Rate</th>
-              <th class="py-3 px-4 text-center">Stock Level</th>
+              <th class="py-3 px-4 text-center">Current Stock</th>
               <th class="py-3 px-4 text-center">Actions</th>
             </tr>
           </thead>
@@ -88,7 +96,7 @@
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
           <span class="text-sm font-bold text-indigo-950 dark:text-indigo-200">Pesticides & Crop Protection</span>
-          <span class="text-[11px] font-mono font-medium px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-300 rounded">Custom / 18% GST</span>
+          <span class="text-[11px] font-mono font-medium px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-300 rounded">18% GST</span>
         </div>
         <span id="pest-count-badge" class="text-xs font-mono text-indigo-700 dark:text-indigo-400 font-semibold">0 items</span>
       </div>
@@ -96,12 +104,12 @@
         <table class="w-full text-left text-xs">
           <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-medium border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th class="py-3 px-4">Product Name</th>
-              <th class="py-3 px-4 font-mono">HSN Code</th>
-              <th class="py-3 px-4 text-center">GST Rate</th>
-              <th class="py-3 px-4 text-right">Purchase Price</th>
+              <th class="py-3 px-4">Product & Company</th>
+              <th class="py-3 px-4 font-mono">HSN</th>
+              <th class="py-3 px-4 text-center">GST</th>
+              <th class="py-3 px-4 text-right">Cost Price</th>
               <th class="py-3 px-4 text-right">Selling Rate</th>
-              <th class="py-3 px-4 text-center">Stock Level</th>
+              <th class="py-3 px-4 text-center">Current Stock</th>
               <th class="py-3 px-4 text-center">Actions</th>
             </tr>
           </thead>
@@ -113,62 +121,277 @@
 
   </main>
 
-  <!-- ADD PRODUCT MODAL -->
-  <div id="add-product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800">
+  <!-- ========================================================================= -->
+  <!-- 1. INWARD STOCK MODAL -->
+  <!-- ========================================================================= -->
+  <div id="inward-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 my-6">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-        <h3 id="modal-product-title" class="text-sm font-bold text-slate-900 dark:text-white">Add New Product Master</h3>
-        <button onclick="closeNewProductModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <form onsubmit="handleAddNewProduct(event)" class="mt-4 space-y-3 text-xs">
-        <div>
-          <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Product Name</label>
-          <input type="text" id="np-name" required placeholder="e.g., Urea 45kg Bag / Chlorpyrifos 1L" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
-        </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="package-plus" class="w-4 h-4"></i>
+          </div>
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
-            <select id="np-cat" onchange="onCategoryChange()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Inward Stock Arrival</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Receive new arrival shipment or restock existing items</p>
+          </div>
+        </div>
+        <button onclick="closeInwardModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="handleInwardSubmit(event)" class="mt-4 space-y-3.5 text-xs">
+
+        <!-- Product Name & Existing Datalist -->
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <span>Product Name & Pack Size</span>
+            <span class="text-rose-500 font-bold">*</span>
+          </label>
+          <input type="text" id="inward-basename" list="existing-products-list" required placeholder="e.g. Urea 45kg, DAP 50kg, Glyphosate 250ml" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 text-xs font-medium">
+          <datalist id="existing-products-list"></datalist>
+          <span class="text-[10px] text-slate-400 mt-0.5 block">Type any name or pick from existing products.</span>
+        </div>
+
+        <!-- Company / Brand Selector & Quick Add -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-semibold text-slate-700 dark:text-slate-300">
+              <span>Company / Brand</span>
+              <span class="text-rose-500 font-bold">*</span>
+            </label>
+            <button type="button" onclick="toggleQuickCompanyBox()" class="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer">
+              <i data-lucide="plus-circle" class="w-3 h-3"></i>
+              <span id="quick-company-toggle-text">+ New Company</span>
+            </button>
+          </div>
+          
+          <select id="inward-company-select" onchange="onCompanySelectChange()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 text-xs font-semibold">
+            <option value="">-- Select Company / Manufacturer --</option>
+          </select>
+
+          <!-- Inline Quick Add Company Section -->
+          <div id="quick-add-company-box" class="hidden mt-2 p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-xl space-y-2">
+            <div class="text-[11px] font-bold text-emerald-900 dark:text-emerald-300">Register New Company</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <input type="text" id="quick-comp-name" placeholder="Company Name (e.g. Parijat)" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+              <div>
+                <input type="text" id="quick-comp-code" maxlength="5" placeholder="Code (PJ)" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono uppercase font-bold outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+            </div>
+            <button type="button" onclick="handleQuickAddCompany()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer">
+              Save Company
+            </button>
+          </div>
+        </div>
+
+        <!-- Inward Date & Category & Unit -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Inward Date</label>
+            <input type="date" id="inward-date" required class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 text-xs font-mono">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+            <select id="inward-cat" onchange="onInwardCategoryChange()" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 text-xs font-semibold">
               <option value="Fertilizer">Fertilizer</option>
               <option value="Pesticide">Pesticide</option>
             </select>
           </div>
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Unit</label>
-            <input type="text" id="np-unit" required value="Bag" placeholder="Bag / Bottle / Kg / Litre" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Unit</label>
+            <input type="text" id="inward-unit" required value="Bag" placeholder="Bag / Bottle" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 text-xs">
+          </div>
+        </div>
+
+        <!-- HSN & GST % -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">HSN Code</label>
+            <input type="text" id="inward-hsn" required value="3102" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-xs">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <div class="flex items-center gap-1.5">
+              <select id="inward-gst-preset" onchange="applyGstPreset(this.value)" class="px-2 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none">
+                <option value="5">5%</option>
+                <option value="18">18%</option>
+              </select>
+              <input type="number" step="0.01" id="inward-gst" required value="5" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold text-xs text-right">
+            </div>
+          </div>
+        </div>
+
+        <!-- Cost Price & Selling Rate -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Purchase Cost (₹)</label>
+            <input type="number" step="0.01" id="inward-cost" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-xs">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Selling Rate (₹)</label>
+            <input type="number" step="0.01" id="inward-price" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold text-xs">
+          </div>
+        </div>
+
+        <!-- Inward Quantity & Preview Tag -->
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Inward Arrival Quantity</label>
+          <input type="number" id="inward-qty" required min="1" placeholder="Number of bags / bottles" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold text-sm">
+        </div>
+
+        <!-- Info Note -->
+        <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400">
+          💡 If this product & company code already exists in your store, the new quantity will automatically merge with existing stock and update the selling rate to this new market price.
+        </div>
+
+        <button type="submit" id="btn-save-inward" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition shadow-md shadow-emerald-600/20 cursor-pointer flex items-center justify-center gap-2">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Record Inward Stock</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 2. EDIT PRODUCT MODAL (For fixing typos, HSN, or price) -->
+  <!-- ========================================================================= -->
+  <div id="edit-product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 my-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="pencil" class="w-4 h-4 text-emerald-600"></i>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Edit Product Details</h3>
+        </div>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="handleEditSubmit(event)" class="mt-4 space-y-3 text-xs">
+        <input type="hidden" id="edit-id">
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Product Display Name</label>
+          <input type="text" id="edit-name" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+            <select id="edit-cat" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="Fertilizer">Fertilizer</option>
+              <option value="Pesticide">Pesticide</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Unit</label>
+            <input type="text" id="edit-unit" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">HSN Code</label>
-            <input type="text" id="np-hsn" required value="3102" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">HSN Code</label>
+            <input type="text" id="edit-hsn" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
           </div>
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-              <span>GST Rate (%)</span>
-              <span id="np-gst-badge" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">Fixed 5%</span>
-            </label>
-            <input type="number" step="0.01" id="np-gst" required value="5" readonly class="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded-lg outline-none cursor-not-allowed font-mono font-bold">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <input type="number" step="0.01" id="edit-gst" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Purchase Price (₹)</label>
-            <input type="number" step="0.01" id="np-cost" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Purchase Cost (₹)</label>
+            <input type="number" step="0.01" id="edit-cost" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
           </div>
           <div>
-            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Selling Rate (₹)</label>
-            <input type="number" step="0.01" id="np-price" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-semibold">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Selling Rate (₹)</label>
+            <input type="number" step="0.01" id="edit-price" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold">
           </div>
         </div>
         <div>
-          <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">Initial Stock Quantity</label>
-          <input type="number" id="np-stock" required value="0" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Current Stock Level</label>
+          <input type="number" id="edit-stock" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold">
         </div>
-        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg transition mt-2 cursor-pointer">
-          Save Product
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition cursor-pointer mt-2">
+          Save Changes
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. DEDUCT / DAMAGE STOCK MODAL -->
+  <!-- ========================================================================= -->
+  <div id="deduct-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2 text-rose-600">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Deduct / Damage Stock</h3>
+        </div>
+        <button onclick="closeDeductModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="handleDeductSubmit(event)" class="mt-4 space-y-3 text-xs">
+        <input type="hidden" id="deduct-id">
+        <div>
+          <label class="block text-slate-500 dark:text-slate-400 mb-0.5">Product</label>
+          <div id="deduct-product-name" class="font-bold text-slate-900 dark:text-white text-sm"></div>
+          <div class="text-[11px] text-slate-500">Current Stock: <span id="deduct-current-stock" class="font-mono font-bold text-emerald-600 dark:text-emerald-400">0</span></div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Quantity to Remove</label>
+          <input type="number" id="deduct-qty" min="1" required placeholder="e.g. 2" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-rose-500 font-mono font-bold">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Reason for Removal</label>
+          <select id="deduct-reason" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-rose-500 font-medium">
+            <option value="Damaged in Transit / Bag Torn">Damaged in Transit / Bag Torn</option>
+            <option value="Liquid Leakage / Broken Bottle">Liquid Leakage / Broken Bottle</option>
+            <option value="Expired / Unusable">Expired / Unusable</option>
+            <option value="Physical Audit Miscount Correction">Physical Audit Miscount Correction</option>
+            <option value="Returned to Company / Dealer">Returned to Company / Dealer</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition cursor-pointer mt-2">
+          Confirm Deduction
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. MANAGE COMPANIES MODAL -->
+  <!-- ========================================================================= -->
+  <div id="companies-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Registered Companies & Short Codes</h3>
+        </div>
+        <button onclick="closeCompaniesModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Add Company Inline Form -->
+      <form onsubmit="handleCreateCompanyFromModal(event)" class="mt-4 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+        <div class="font-semibold text-slate-800 dark:text-slate-200">Register New Company / Manufacturer</div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <input type="text" id="modal-comp-name" required placeholder="Company Name (e.g. Coromandel)" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <input type="text" id="modal-comp-code" required maxlength="5" placeholder="Code (CR)" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono uppercase font-bold outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+        <button type="submit" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition cursor-pointer text-xs">
+          + Add Company
+        </button>
+      </form>
+
+      <!-- Companies List -->
+      <div class="mt-4">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Saved Companies</div>
+        <div id="companies-list" class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+          <!-- Populated by JS -->
+        </div>
+      </div>
     </div>
   </div>
 
@@ -176,6 +399,24 @@
   <script>
     const currentUser = requireAuth('MANAGER');
     let products = [];
+    let companies = [];
+
+    // --- INITIAL DATA LOAD ---
+    async function loadInitialData() {
+      await Promise.all([loadCompanies(), loadProducts()]);
+      populateDatalists();
+    }
+
+    async function loadCompanies() {
+      try {
+        const res = await fetch('/api/companies', { headers: getAuthHeaders() });
+        if (res.ok) companies = await res.json();
+      } catch (err) {
+        companies = [];
+      }
+      renderCompanySelects();
+      renderCompaniesList();
+    }
 
     async function loadProducts() {
       try {
@@ -183,9 +424,69 @@
         if (res.ok) products = await res.json();
       } catch (err) { products = []; }
       renderStockTable();
-      updateStockMetrics();
+      updateStockBadge();
+      populateDatalists();
     }
 
+    function updateStockBadge() {
+      const badge = document.getElementById('total-inventory-badge');
+      if (badge) badge.textContent = `${products.length} items`;
+    }
+
+    function populateDatalists() {
+      const datalist = document.getElementById('existing-products-list');
+      if (!datalist) return;
+      datalist.innerHTML = '';
+      
+      // Extract unique base names (stripping any existing " - CODE" suffix)
+      const baseNames = new Set();
+      products.forEach(p => {
+        const cleanName = (p.name || '').replace(/\s*-\s*[A-Z0-9]{2,5}$/i, '').trim();
+        if (cleanName) baseNames.add(cleanName);
+      });
+
+      // Agri defaults if empty
+      ['Urea 45kg', 'DAP 50kg', '20-20-0-13 50kg', 'MOP (Potash) 50kg', 'Chlorpyrifos 20% EC 1L', 'Glyphosate 41% SL 500ml', 'Monocrotophos 36% SL 1L'].forEach(n => baseNames.add(n));
+
+      baseNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        datalist.appendChild(opt);
+      });
+    }
+
+    function renderCompanySelects() {
+      const select = document.getElementById('inward-company-select');
+      if (!select) return;
+      const currentVal = select.value;
+      select.innerHTML = '<option value="">-- Select Company / Manufacturer --</option>';
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.code;
+        opt.dataset.id = c.id;
+        opt.dataset.name = c.name;
+        opt.textContent = `${c.name} (${c.code})`;
+        select.appendChild(opt);
+      });
+      if (currentVal) select.value = currentVal;
+    }
+
+    function renderCompaniesList() {
+      const listEl = document.getElementById('companies-list');
+      if (!listEl) return;
+      if (companies.length === 0) {
+        listEl.innerHTML = '<div class="py-4 text-center text-slate-400">No companies registered yet. Add one above!</div>';
+        return;
+      }
+      listEl.innerHTML = companies.map(c => `
+        <div class="py-2 flex items-center justify-between">
+          <span class="font-medium text-slate-800 dark:text-slate-200">${c.name}</span>
+          <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">${c.code}</span>
+        </div>
+      `).join('');
+    }
+
+    // --- RENDER TABLES ---
     function renderStockTable(filter = '') {
       const fertTbody = document.getElementById('fert-table-tbody');
       const pestTbody = document.getElementById('pest-table-tbody');
@@ -195,7 +496,12 @@
       pestTbody.innerHTML = '';
 
       const query = (filter || '').toLowerCase().trim();
-      const filtered = products.filter(p => (p.name || '').toLowerCase().includes(query));
+      const filtered = products.filter(p => {
+        const nameMatch = (p.name || '').toLowerCase().includes(query);
+        const hsnMatch = (p.hsn || '').toLowerCase().includes(query);
+        const codeMatch = (p.companyCode || '').toLowerCase().includes(query);
+        return nameMatch || hsnMatch || codeMatch;
+      });
 
       const isFert = p => (p.category || '').toLowerCase().startsWith('fert');
       const fertItems = filtered.filter(p => isFert(p));
@@ -211,19 +517,31 @@
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 dark:hover:bg-slate-800/40";
         tr.innerHTML = `
-          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">${p.name}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
+            ${p.name}
+          </td>
           <td class="py-3 px-4 font-mono text-slate-500 dark:text-slate-400">${p.hsn || '-'}</td>
           <td class="py-3 px-4 text-center font-mono ${isPesticide ? 'text-indigo-700 dark:text-indigo-300 font-bold' : 'text-emerald-700 dark:text-emerald-300 font-bold'}">${p.gst}%</td>
-          <td class="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300">₹${parseFloat(p.purchasePrice || 0).toFixed(2)}</td>
+          <td class="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-400">₹${parseFloat(p.purchasePrice || 0).toFixed(2)}</td>
           <td class="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">₹${parseFloat(p.price || 0).toFixed(2)}</td>
           <td class="py-3 px-4 text-center">
             <span class="inline-flex items-center gap-1 font-mono font-semibold px-2 py-0.5 rounded ${isLow ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">
               ${isLow ? '<i data-lucide="alert-triangle" class="w-3 h-3 text-rose-500"></i>' : ''}
-              ${p.stock} ${p.unit}s
+              ${p.stock} ${p.unit || 'Unit'}s
             </span>
           </td>
           <td class="py-3 px-4 text-center">
-            <button onclick="adjustStockPrompt(${p.id})" class="text-xs ${isPesticide ? 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-800' : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-800'} font-medium cursor-pointer">Add/Adjust</button>
+            <div class="inline-flex items-center gap-2">
+              <button onclick="openEditModal(${p.id})" title="Edit Typo / Price / HSN" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-emerald-600 cursor-pointer">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="openDeductModal(${p.id})" title="Deduct Damaged Stock" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 cursor-pointer">
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="handleDeleteProduct(${p.id})" title="Delete Product" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </td>
         `;
         return tr;
@@ -234,7 +552,7 @@
           <tr>
             <td colspan="7" class="py-8 text-center text-slate-400 dark:text-slate-500">
               <i data-lucide="sprout" class="w-6 h-6 mx-auto mb-1 opacity-50"></i>
-              No fertilizers found. Click "+ Add Fertilizer" to register fertilizer stock.
+              No fertilizers found. Click "+ Inward Stock" to add your first stock.
             </td>
           </tr>
         `;
@@ -247,7 +565,7 @@
           <tr>
             <td colspan="7" class="py-8 text-center text-slate-400 dark:text-slate-500">
               <i data-lucide="flask-conical" class="w-6 h-6 mx-auto mb-1 opacity-50"></i>
-              No pesticides found. Click "+ Add Pesticide" to register pesticide stock.
+              No pesticides found. Click "+ Inward Stock" to add pesticide stock.
             </td>
           </tr>
         `;
@@ -262,115 +580,296 @@
       renderStockTable(document.getElementById('stock-search').value);
     }
 
-    async function adjustStockPrompt(id) {
-      const product = products.find(p => p.id === id);
-      if (!product) return;
-      const add = prompt(`Add stock for ${product.name} (Current: ${product.stock} ${product.unit}s):`, "50");
-      if (add && !isNaN(add)) {
-        await fetch(`/api/products/${id}/adjust-stock`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ amount: parseInt(add) })
-        });
-        loadProducts();
+    // --- MODAL CONTROLS: INWARD ---
+    function openInwardModal() {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('inward-date').value = today;
+      document.getElementById('inward-basename').value = '';
+      document.getElementById('inward-cost').value = '';
+      document.getElementById('inward-price').value = '';
+      document.getElementById('inward-qty').value = '';
+      onInwardCategoryChange();
+      document.getElementById('inward-modal').classList.remove('hidden');
+    }
+
+    function closeInwardModal() {
+      document.getElementById('inward-modal').classList.add('hidden');
+    }
+
+    function toggleQuickCompanyBox() {
+      const box = document.getElementById('quick-add-company-box');
+      const text = document.getElementById('quick-company-toggle-text');
+      if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden');
+        text.textContent = 'Cancel';
+      } else {
+        box.classList.add('hidden');
+        text.textContent = '+ New Company';
       }
     }
 
-    function updateStockMetrics() {
-      const totalEl = document.getElementById('stat-total-products');
-      if (!totalEl) return;
-      totalEl.textContent = products.length;
-      let bags = 0, bottles = 0, low = 0;
-      products.forEach(p => {
-        const isFert = (p.category || '').toLowerCase().startsWith('fert');
-        if (isFert || (p.unit || '').toLowerCase().includes('bag')) bags += parseInt(p.stock || 0);
-        else bottles += parseInt(p.stock || 0);
-        if (p.stock <= 10) low++;
-      });
-      const bagsEl = document.getElementById('stat-total-bags');
-      if (bagsEl) bagsEl.innerHTML = `${bags} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Bags</span>`;
-      const botEl = document.getElementById('stat-total-bottles');
-      if (botEl) botEl.innerHTML = `${bottles} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Units</span>`;
-      const lowEl = document.getElementById('stat-low-stock');
-      if (lowEl) lowEl.innerHTML = `${low} <span class="text-xs font-normal text-rose-500 dark:text-rose-400">items</span>`;
+    async function handleQuickAddCompany() {
+      const name = document.getElementById('quick-comp-name').value.trim();
+      const code = document.getElementById('quick-comp-code').value.trim().toUpperCase();
+
+      if (!name || !code) {
+        alert('Please enter both Company Name and Code (e.g. Parijat and PJ)');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/companies', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ name, code })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Failed to add company');
+          return;
+        }
+
+        await loadCompanies();
+        document.getElementById('inward-company-select').value = code;
+        toggleQuickCompanyBox();
+        document.getElementById('quick-comp-name').value = '';
+        document.getElementById('quick-comp-code').value = '';
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
     }
 
-    function onCategoryChange() {
-      const cat = document.getElementById('np-cat').value;
-      const gstInput = document.getElementById('np-gst');
-      const gstBadge = document.getElementById('np-gst-badge');
-      const unitInput = document.getElementById('np-unit');
-      const hsnInput = document.getElementById('np-hsn');
-      const modalTitle = document.getElementById('modal-product-title');
+    function onInwardCategoryChange() {
+      const cat = document.getElementById('inward-cat').value;
+      const gstInput = document.getElementById('inward-gst');
+      const gstPreset = document.getElementById('inward-gst-preset');
+      const unitInput = document.getElementById('inward-unit');
+      const hsnInput = document.getElementById('inward-hsn');
 
       if (cat === 'Fertilizer') {
-        if (modalTitle) modalTitle.textContent = 'Add Fertilizer Master';
+        gstPreset.value = '5';
         gstInput.value = '5';
-        gstInput.readOnly = true;
-        gstInput.className = "w-full px-3 py-2 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded-lg outline-none cursor-not-allowed font-mono font-bold";
-        if (gstBadge) {
-          gstBadge.textContent = 'Fixed 5%';
-          gstBadge.className = 'text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold';
-        }
-        if (!unitInput.value || unitInput.value.toLowerCase().includes('bottle') || unitInput.value.toLowerCase().includes('litre')) unitInput.value = 'Bag';
+        if (!unitInput.value || unitInput.value.toLowerCase().includes('bottle')) unitInput.value = 'Bag';
         if (!hsnInput.value || hsnInput.value === '3808') hsnInput.value = '3102';
       } else {
-        if (modalTitle) modalTitle.textContent = 'Add Pesticide Master';
-        gstInput.readOnly = false;
-        if (gstInput.value === '5' || !gstInput.value) gstInput.value = '18';
-        gstInput.className = "w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold";
-        if (gstBadge) {
-          gstBadge.textContent = 'Editable %';
-          gstBadge.className = 'text-[10px] text-indigo-600 dark:text-indigo-400 font-mono font-semibold';
-        }
+        gstPreset.value = '18';
+        gstInput.value = '18';
         if (!unitInput.value || unitInput.value.toLowerCase().includes('bag')) unitInput.value = 'Bottle';
         if (!hsnInput.value || hsnInput.value === '3102') hsnInput.value = '3808';
       }
     }
 
-    function openNewProductModal(preselectedCat = 'Fertilizer') {
-      const catSelect = document.getElementById('np-cat');
-      if (catSelect) {
-        catSelect.value = preselectedCat;
-      }
-      onCategoryChange();
-      document.getElementById('add-product-modal').classList.remove('hidden');
+    function applyGstPreset(val) {
+      document.getElementById('inward-gst').value = val;
     }
 
-    function closeNewProductModal() {
-      document.getElementById('add-product-modal').classList.add('hidden');
+    function onCompanySelectChange() {
+      // Optional hook
     }
 
-    async function handleAddNewProduct(e) {
+    async function handleInwardSubmit(e) {
       e.preventDefault();
-      const productData = {
-        name: document.getElementById('np-name').value,
-        category: document.getElementById('np-cat').value,
-        unit: document.getElementById('np-unit').value,
-        hsn: document.getElementById('np-hsn').value,
-        gst: parseFloat(document.getElementById('np-gst').value || 0),
-        purchasePrice: parseFloat(document.getElementById('np-cost').value || 0),
-        price: parseFloat(document.getElementById('np-price').value || 0),
-        stock: parseInt(document.getElementById('np-stock').value || 0)
+      const btn = document.getElementById('btn-save-inward');
+      btn.disabled = true;
+
+      const companySelect = document.getElementById('inward-company-select');
+      const companyCode = companySelect.value;
+      const selectedOpt = companySelect.options[companySelect.selectedIndex];
+      const companyId = selectedOpt ? selectedOpt.dataset.id : null;
+      const companyName = selectedOpt ? selectedOpt.dataset.name : null;
+
+      const payload = {
+        baseName: document.getElementById('inward-basename').value.trim(),
+        companyCode: companyCode,
+        companyId: companyId,
+        companyName: companyName,
+        category: document.getElementById('inward-cat').value,
+        unit: document.getElementById('inward-unit').value.trim(),
+        hsn: document.getElementById('inward-hsn').value.trim(),
+        gst: parseFloat(document.getElementById('inward-gst').value || 0),
+        purchasePrice: parseFloat(document.getElementById('inward-cost').value || 0),
+        price: parseFloat(document.getElementById('inward-price').value || 0),
+        inwardQty: parseInt(document.getElementById('inward-qty').value || 0),
+        inwardDate: document.getElementById('inward-date').value
       };
 
       try {
-        await fetch('/api/products', {
+        const res = await fetch('/api/products/inward', {
           method: 'POST',
           headers: getAuthHeaders(),
-          body: JSON.stringify(productData)
+          body: JSON.stringify(payload)
         });
-        closeNewProductModal();
-        loadProducts();
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Failed to record inward stock');
+          btn.disabled = false;
+          return;
+        }
+
+        closeInwardModal();
+        await loadProducts();
       } catch (err) {
-        alert('Error saving product: ' + err.message);
+        alert('Error saving inward stock: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // --- MODAL CONTROLS: EDIT PRODUCT ---
+    function openEditModal(id) {
+      const product = products.find(p => p.id === id);
+      if (!product) return;
+
+      document.getElementById('edit-id').value = product.id;
+      document.getElementById('edit-name').value = product.name;
+      document.getElementById('edit-cat').value = product.category || 'Fertilizer';
+      document.getElementById('edit-unit').value = product.unit || 'Bag';
+      document.getElementById('edit-hsn').value = product.hsn || '';
+      document.getElementById('edit-gst').value = product.gst;
+      document.getElementById('edit-cost').value = product.purchasePrice || '';
+      document.getElementById('edit-price').value = product.price || '';
+      document.getElementById('edit-stock').value = product.stock;
+
+      document.getElementById('edit-product-modal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-product-modal').classList.add('hidden');
+    }
+
+    async function handleEditSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const payload = {
+        name: document.getElementById('edit-name').value.trim(),
+        category: document.getElementById('edit-cat').value,
+        unit: document.getElementById('edit-unit').value.trim(),
+        hsn: document.getElementById('edit-hsn').value.trim(),
+        gst: parseFloat(document.getElementById('edit-gst').value || 0),
+        purchasePrice: parseFloat(document.getElementById('edit-cost').value || 0),
+        price: parseFloat(document.getElementById('edit-price').value || 0),
+        stock: parseInt(document.getElementById('edit-stock').value || 0)
+      };
+
+      try {
+        const res = await fetch(`/api/products/${id}`, {
+          method: 'PUT',
+          headers: getAuthHeaders(),
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          alert(data.error || 'Failed to update product');
+          return;
+        }
+        closeEditModal();
+        await loadProducts();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    // --- MODAL CONTROLS: DEDUCT / DAMAGE ---
+    function openDeductModal(id) {
+      const product = products.find(p => p.id === id);
+      if (!product) return;
+
+      document.getElementById('deduct-id').value = product.id;
+      document.getElementById('deduct-product-name').textContent = product.name;
+      document.getElementById('deduct-current-stock').textContent = `${product.stock} ${product.unit}s`;
+      document.getElementById('deduct-qty').value = '';
+      document.getElementById('deduct-qty').max = product.stock;
+      document.getElementById('deduct-modal').classList.remove('hidden');
+    }
+
+    function closeDeductModal() {
+      document.getElementById('deduct-modal').classList.add('hidden');
+    }
+
+    async function handleDeductSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('deduct-id').value;
+      const qty = parseInt(document.getElementById('deduct-qty').value || 0);
+      const reason = document.getElementById('deduct-reason').value;
+
+      try {
+        const res = await fetch(`/api/products/${id}/deduct-stock`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ qty, reason })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          alert(data.error || 'Failed to deduct stock');
+          return;
+        }
+        closeDeductModal();
+        await loadProducts();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    async function handleDeleteProduct(id) {
+      const product = products.find(p => p.id === id);
+      if (!product) return;
+      if (!confirm(`Delete product "${product.name}" from inventory?`)) return;
+
+      try {
+        const res = await fetch(`/api/products/${id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders()
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          alert(data.error || 'Failed to delete product');
+          return;
+        }
+        await loadProducts();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    // --- MODAL CONTROLS: COMPANIES ---
+    function openCompaniesModal() {
+      document.getElementById('companies-modal').classList.remove('hidden');
+      renderCompaniesList();
+    }
+
+    function closeCompaniesModal() {
+      document.getElementById('companies-modal').classList.add('hidden');
+    }
+
+    async function handleCreateCompanyFromModal(e) {
+      e.preventDefault();
+      const name = document.getElementById('modal-comp-name').value.trim();
+      const code = document.getElementById('modal-comp-code').value.trim().toUpperCase();
+
+      try {
+        const res = await fetch('/api/companies', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ name, code })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Failed to add company');
+          return;
+        }
+
+        document.getElementById('modal-comp-name').value = '';
+        document.getElementById('modal-comp-code').value = '';
+        await loadCompanies();
+      } catch (err) {
+        alert('Error: ' + err.message);
       }
     }
 
     function exportReportToCSV() {
-      let csv = "Product Name,Category,HSN,GST Rate,Stock,Selling Price\n";
+      let csv = "Product Name,Category,HSN,GST Rate,Cost Price,Selling Price,Stock\n";
       products.forEach(p => {
-        csv += `"${p.name}","${p.category}","${p.hsn}","${p.gst}%","${p.stock}","${p.price}"\n`;
+        csv += `"${p.name}","${p.category}","${p.hsn}","${p.gst}%","${p.purchasePrice}","${p.price}","${p.stock}"\n`;
       });
 
       const blob = new Blob([csv], { type: 'text/csv' });
@@ -384,7 +883,7 @@
 
     window.onload = () => {
       renderNavbar('stock');
-      loadProducts();
+      loadInitialData();
     };
   </script>
 </body>
