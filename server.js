@@ -582,6 +582,17 @@ const server = http.createServer(async (req, res) => {
     return sendJson(r.rows[0]);
   }
 
+  // DELETE Product
+  if (pathname.match(/^\/api\/products\/(\d+)$/) && req.method === 'DELETE') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const r = await pool.query('DELETE FROM products WHERE id = $1 AND vendor_id = $2 RETURNING id, name', [id, effectiveVendor]);
+    if (r.rows.length === 0) return sendJson({ error: 'Product not found' }, 404);
+    return sendJson({ success: true, deleted: r.rows[0] });
+  }
+
   // POST Deduct Stock (Damage, loss, leakage with logged reason)
   if (pathname.match(/^\/api\/products\/(\d+)\/deduct-stock$/) && req.method === 'POST') {
     if (!pool) return sendJson({ error: 'DB not connected' }, 500);
