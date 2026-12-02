@@ -193,7 +193,7 @@
     <!-- Day Summary Cards -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Today's Total Sales</p>
+        <p id="report-sales-label" class="text-xs font-medium text-slate-500 dark:text-slate-400">Today's Total Sales</p>
         <p id="report-total-sales" class="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1">₹0.00</p>
         <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Gross revenue</span>
       </div>
@@ -210,20 +210,27 @@
       <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Invoices Generated</p>
         <p id="report-invoice-count" class="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1">0</p>
-        <span class="text-[11px] text-slate-500 dark:text-slate-400">Today's transactions</span>
+        <span id="report-count-sub" class="text-[11px] text-slate-500 dark:text-slate-400">Today's transactions</span>
       </div>
     </div>
 
     <!-- Invoices List Card -->
     <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <span class="text-sm font-bold text-slate-900 dark:text-white">Store Invoices Log</span>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Review bills, reprint tax invoices, or cancel unwanted transactions.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Review bills, filter by date range, reprint tax invoices, or cancel unwanted transactions.</p>
         </div>
-        <div class="flex items-center gap-2.5 flex-1 max-w-md justify-end">
-          <div class="relative w-full max-w-xs">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+        <div class="flex flex-wrap items-center gap-2 justify-end">
+          <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">From</span>
+            <input type="date" id="report-from-date" onchange="filterInvoices()" class="text-xs font-mono bg-transparent text-slate-900 dark:text-white outline-none">
+            <span class="text-[11px] text-slate-400 font-medium pl-1">To</span>
+            <input type="date" id="report-to-date" onchange="filterInvoices()" class="text-xs font-mono bg-transparent text-slate-900 dark:text-white outline-none">
+            <button type="button" id="btn-clear-dates" onclick="resetDateFilter()" class="hidden ml-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer">Clear</button>
+          </div>
+          <div class="relative w-full sm:w-56">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2"></i>
             <input type="text" id="invoice-search-input" oninput="filterInvoices()" placeholder="Search Invoice No or Customer..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition">
           </div>
           <button onclick="exportInvoicesToCSV()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg flex items-center gap-1.5 transition border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0">
@@ -404,16 +411,31 @@
   <script>
     const currentUser = requireAuth('MANAGER');
     let invoices = [];
+    let currentFilteredInvoices = [];
+    let todaySummary = { totalSales: 0, totalGst: 0, credit: 0, count: 0 };
+
+    function getIstDateKey(ts) {
+      return new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    }
+
+    function applySummaryToCards(rep, isFilteredRange = false) {
+      document.getElementById('report-total-sales').textContent = `₹${parseFloat(rep.totalSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('report-total-gst').textContent = `₹${parseFloat(rep.totalGst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('report-credit-sales').textContent = `₹${parseFloat(rep.credit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('report-invoice-count').textContent = rep.count || 0;
+
+      const salesLabel = document.getElementById('report-sales-label');
+      const countSub = document.getElementById('report-count-sub');
+      if (salesLabel) salesLabel.textContent = isFilteredRange ? 'Selected Period Sales' : "Today's Total Sales";
+      if (countSub) countSub.textContent = isFilteredRange ? 'Filtered transactions' : "Today's transactions";
+    }
 
     async function loadReports() {
       try {
         const res = await fetch('/api/reports', { headers: getAuthHeaders() });
         if (res.ok) {
-          const rep = await res.json();
-          document.getElementById('report-total-sales').textContent = `₹${parseFloat(rep.totalSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-          document.getElementById('report-total-gst').textContent = `₹${parseFloat(rep.totalGst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-          document.getElementById('report-credit-sales').textContent = `₹${parseFloat(rep.credit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-          document.getElementById('report-invoice-count').textContent = rep.count || 0;
+          todaySummary = await res.json();
+          applySummaryToCards(todaySummary, false);
         }
       } catch (e) {}
       loadInvoices();
@@ -424,26 +446,62 @@
         const res = await fetch('/api/invoices', { headers: getAuthHeaders() });
         if (res.ok) {
           invoices = await res.json();
-          renderInvoices();
+          filterInvoices();
         }
       } catch (err) {
         invoices = [];
+        currentFilteredInvoices = [];
       }
+    }
+
+    function resetDateFilter() {
+      document.getElementById('report-from-date').value = '';
+      document.getElementById('report-to-date').value = '';
+      filterInvoices();
     }
 
     function filterInvoices() {
       const q = (document.getElementById('invoice-search-input')?.value || '').toLowerCase().trim();
-      if (!q) {
-        renderInvoices(invoices);
-        return;
-      }
+      const fromDate = document.getElementById('report-from-date')?.value || '';
+      const toDate = document.getElementById('report-to-date')?.value || '';
+      const clearBtn = document.getElementById('btn-clear-dates');
+      const hasDateRange = Boolean(fromDate || toDate);
+
+      if (clearBtn) clearBtn.classList.toggle('hidden', !hasDateRange);
+
       const filtered = invoices.filter(inv => {
-        const invNo = (inv.invoice_no || '').toLowerCase();
-        const cust = (inv.customer_name || '').toLowerCase();
-        const mode = (inv.payment_mode || '').toLowerCase();
-        return invNo.includes(q) || cust.includes(q) || mode.includes(q);
+        if (hasDateRange) {
+          const invDate = getIstDateKey(inv.created_at);
+          if (fromDate && invDate < fromDate) return false;
+          if (toDate && invDate > toDate) return false;
+        }
+        if (q) {
+          const invNo = (inv.invoice_no || '').toLowerCase();
+          const cust = (inv.customer_name || '').toLowerCase();
+          const mode = (inv.payment_mode || '').toLowerCase();
+          if (!invNo.includes(q) && !cust.includes(q) && !mode.includes(q)) return false;
+        }
+        return true;
       });
-      renderInvoices(filtered, q);
+
+      currentFilteredInvoices = filtered;
+      renderInvoices(filtered, q || (hasDateRange ? 'selected dates' : ''));
+
+      if (hasDateRange) {
+        let totalSales = 0, totalGst = 0, credit = 0, count = 0;
+        filtered.forEach(inv => {
+          if (inv.status === 'CANCELLED') return;
+          const gt = parseFloat(inv.grand_total || 0);
+          const gst = parseFloat(inv.cgst || 0) + parseFloat(inv.sgst || 0);
+          totalSales += gt;
+          totalGst += gst;
+          if (inv.payment_mode === 'Credit') credit += gt;
+          count++;
+        });
+        applySummaryToCards({ totalSales, totalGst, credit, count }, true);
+      } else {
+        applySummaryToCards(todaySummary, false);
+      }
     }
 
     function renderInvoices(list = invoices, searchActive = '') {
@@ -631,8 +689,11 @@
 
     function exportInvoicesToCSV() {
       let csv = "Invoice No,Date,Customer Name,Customer Type,Payment Mode,Subtotal,CGST,SGST,Grand Total,Status\n";
-      invoices.forEach(inv => {
-        csv += `"${inv.invoice_no}","${new Date(inv.created_at).toISOString().slice(0,10)}","${inv.customer_name}","${inv.customer_type}","${inv.payment_mode}","${inv.subtotal}","${inv.cgst}","${inv.sgst}","${inv.grand_total}","${inv.status}"\n`;
+      const listToExport = currentFilteredInvoices.length > 0 || document.getElementById('report-from-date').value || document.getElementById('report-to-date').value || document.getElementById('invoice-search-input').value
+        ? currentFilteredInvoices
+        : invoices;
+      listToExport.forEach(inv => {
+        csv += `"${inv.invoice_no}","${getIstDateKey(inv.created_at)}","${inv.customer_name}","${inv.customer_type}","${inv.payment_mode}","${inv.subtotal}","${inv.cgst}","${inv.sgst}","${inv.grand_total}","${inv.status}"\n`;
       });
 
       const blob = new Blob([csv], { type: 'text/csv' });
