@@ -195,6 +195,15 @@ async function initDatabase() {
       await client.query("DELETE FROM companies");
       await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_test_companies_clean_slate')");
     }
+
+    const wipeStockBillsCheck = await client.query("SELECT key FROM system_migrations WHERE key = 'wipe_stocks_and_bills_20261202'");
+    if (wipeStockBillsCheck.rows.length === 0) {
+      await client.query("DELETE FROM invoices");
+      await client.query("DELETE FROM stock_adjustments");
+      await client.query("DELETE FROM products");
+      await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_stocks_and_bills_20261202')");
+      console.log('Successfully wiped all stocks, stock adjustments, and bills across all accounts.');
+    }
     await client.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_vendor_invoice_no ON invoices (vendor_id, invoice_no)");
 
     client.release();
