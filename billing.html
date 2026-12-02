@@ -345,6 +345,57 @@
   </main>
 
   <!-- ========================================================================= -->
+  <!-- CONFIRM SAVE BILL MODAL -->
+  <!-- ========================================================================= -->
+  <div id="confirm-bill-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="receipt" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Confirm &amp; Save Bill</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Review details before saving invoice</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeConfirmBillModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3.5 space-y-2 text-xs border border-slate-200 dark:border-slate-700/60">
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500 dark:text-slate-400">Customer</span>
+          <span id="confirm-bill-cust" class="font-semibold text-slate-900 dark:text-white text-right truncate"></span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500 dark:text-slate-400">Payment Mode</span>
+          <span id="confirm-bill-mode" class="font-semibold text-slate-900 dark:text-white"></span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500 dark:text-slate-400">Items</span>
+          <span id="confirm-bill-items" class="font-mono font-semibold text-slate-900 dark:text-white"></span>
+        </div>
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between items-baseline">
+          <span class="font-bold text-slate-700 dark:text-slate-300">Grand Total</span>
+          <span id="confirm-bill-total" class="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeConfirmBillModal()" class="py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition cursor-pointer">
+          Go Back
+        </button>
+        <button type="button" id="btn-confirm-save-bill" onclick="confirmSaveBill()" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition shadow-md shadow-emerald-600/20 cursor-pointer flex items-center justify-center gap-1.5">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Confirm &amp; Save</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
   <!-- A5 (HALF A4) PRINTABLE TALLY INVOICE MODAL -->
   <!-- ========================================================================= -->
   <div id="print-invoice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -785,7 +836,7 @@
       lucide.createIcons();
     }
 
-    async function triggerPrintBill() {
+    function triggerPrintBill() {
       if (billItems.length === 0) return;
 
       if (!currentUser.shopName || !currentUser.phone || !currentUser.gstin) {
@@ -793,6 +844,29 @@
         window.location.href = '/settings';
         return;
       }
+
+      const custName = document.getElementById('cust-name-input').value.trim() || 'Walk-in Cash Customer';
+      const { grandTotal } = calculateBillTotals();
+      const totalQty = billItems.reduce((sum, item) => sum + (parseInt(item.qty) || 0), 0);
+
+      document.getElementById('confirm-bill-cust').textContent = custName;
+      document.getElementById('confirm-bill-mode').textContent = selectedPaymentMode;
+      document.getElementById('confirm-bill-items').textContent = `${billItems.length} item(s) (${totalQty} qty)`;
+      document.getElementById('confirm-bill-total').textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
+
+      document.getElementById('confirm-bill-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmBillModal() {
+      document.getElementById('confirm-bill-modal').classList.add('hidden');
+    }
+
+    async function confirmSaveBill() {
+      if (billItems.length === 0) return;
+
+      const btn = document.getElementById('btn-confirm-save-bill');
+      if (btn) btn.disabled = true;
 
       const custType = selectedCustomerType;
       const custName = document.getElementById('cust-name-input').value.trim() || 'Walk-in Cash Customer';
@@ -821,12 +895,15 @@
 
         if (res.ok) {
           const savedInv = await res.json();
+          closeConfirmBillModal();
           renderPrintInvoiceModal(savedInv);
         } else {
           alert('Failed to save invoice to server.');
         }
       } catch (err) {
         alert('Network error saving invoice: ' + err.message);
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
