@@ -177,4 +177,58 @@ function renderNavbar(activePage = 'billing') {
   if (window.lucide) {
     lucide.createIcons();
   }
+
+  initFloatingBall();
+}
+
+// --- FLOATING EDGE BALL (Auto-tucks after 5s inactivity, expands on hover) ---
+function initFloatingBall() {
+  if (document.getElementById('floating-assist-ball')) return;
+
+  const ball = document.createElement('button');
+  ball.id = 'floating-assist-ball';
+  ball.type = 'button';
+  ball.setAttribute('aria-label', 'Quick Assist');
+  ball.className = 'no-print print:hidden fixed right-4 bottom-20 z-50 w-12 h-12 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg flex items-center justify-center cursor-pointer transition-all duration-300 ease-out hover:scale-105';
+  ball.innerHTML = `
+    <span class="w-7 h-7 rounded-full bg-emerald-600 dark:bg-emerald-500 ring-4 ring-emerald-500/20 dark:ring-emerald-400/20 flex items-center justify-center transition-transform duration-300">
+      <span class="w-2.5 h-2.5 rounded-full bg-white/95"></span>
+    </span>
+  `;
+
+  let idleTimer = null;
+  const setSemi = () => {
+    ball.style.transform = 'translateX(26px) scale(0.9)';
+    ball.style.opacity = '0.6';
+  };
+  const setFull = () => {
+    ball.style.transform = 'translateX(0px) scale(1)';
+    ball.style.opacity = '1';
+  };
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(setSemi, 5000);
+  };
+
+  ball.addEventListener('mouseenter', () => {
+    clearTimeout(idleTimer);
+    setFull();
+  });
+  ball.addEventListener('mouseleave', () => {
+    resetIdleTimer();
+  });
+  ball.addEventListener('touchstart', () => {
+    clearTimeout(idleTimer);
+    setFull();
+    resetIdleTimer();
+  }, { passive: true });
+  ball.addEventListener('click', () => {
+    clearTimeout(idleTimer);
+    setFull();
+    resetIdleTimer();
+  });
+
+  document.body.appendChild(ball);
+  setFull();
+  resetIdleTimer();
 }
