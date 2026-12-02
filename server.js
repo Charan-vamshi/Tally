@@ -163,6 +163,16 @@ async function initDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      -- Store Reminders per vendor
+      CREATE TABLE IF NOT EXISTS reminders (
+        id SERIAL PRIMARY KEY,
+        text TEXT NOT NULL,
+        due_date DATE NOT NULL,
+        is_done BOOLEAN DEFAULT FALSE,
+        vendor_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
       ALTER TABLE products ADD COLUMN IF NOT EXISTS company_id INT;
       ALTER TABLE products ADD COLUMN IF NOT EXISTS company_code VARCHAR(10);
 
@@ -537,6 +547,62 @@ const server = http.createServer(async (req, res) => {
 
     await pool.query('DELETE FROM companies WHERE id = $1 AND vendor_id = $2', [id, effectiveVendor]);
     return sendJson({ success: true, deleted: comp });
+  }
+
+  // GET Reminders (Scoped to current vendor)
+  if (pathname === '/api/reminders' && req.method === 'GET') {
+    if (!pool) return sendJson([]);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const r = await pool.query(
+      "SELECT id, text, TO_CHAR(due_date, 'YYYY-MM-DD') as \"dueDate\", is_done as \"isDone\", created_at FROM reminders WHERE vendor_id = $1 ORDER BY is_done ASC, due_date ASC, id DESC",
+      [effectiveVendor]
+    );
+    return sendJson(r.rows);
+  }
+
+  // POST Create Reminder
+  if (pathname === '/api/reminders' && req.method === 'POST') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const b = await getBody(req);
+    const text = (b.text || '').trim();
+    const dueDate = (b.dueDate || '').trim();
+
+    if (!text) return sendJson({ error: 'Reminder note is required' }, 400);
+    if (!dueDate) return sendJson({ error: 'Due date is required' }, 400);
+
+    const r = await pool.query(
+      "INSERT INTO reminders (text, due_date, vendor_id) VALUES ($1, $2, $3) RETURNING id, text, TO_CHAR(due_date, 'YYYY-MM-DD') as \"dueDate\", is_done as \"isDone\", created_at",
+      [text, dueDate, effectiveVendor]
+    );
+    return sendJson(r.rows[0], 201);
+  }
+
+  // PUT Toggle Reminder Done
+  if (pathname.match(/^\/api\/reminders\/(\d+)\/toggle$/) && req.method === 'PUT') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const r = await pool.query(
+      "UPDATE reminders SET is_done = NOT is_done WHERE id = $1 AND vendor_id = $2 RETURNING id, text, TO_CHAR(due_date, 'YYYY-MM-DD') as \"dueDate\", is_done as \"isDone\", created_at",
+      [id, effectiveVendor]
+    );
+    if (r.rows.length === 0) return sendJson({ error: 'Reminder not found' }, 404);
+    return sendJson(r.rows[0]);
+  }
+
+  // DELETE Reminder
+  if (pathname.match(/^\/api\/reminders\/(\d+)$/) && req.method === 'DELETE') {
+    if (!pool) return sendJson({ error: 'DB not connected' }, 500);
+    const vId = getVendorId();
+    const effectiveVendor = vId > 0 ? vId : 1;
+    const id = pathname.split('/')[3];
+    const r = await pool.query('DELETE FROM reminders WHERE id = $1 AND vendor_id = $2 RETURNING id', [id, effectiveVendor]);
+    if (r.rows.length === 0) return sendJson({ error: 'Reminder not found' }, 404);
+    return sendJson({ success: true });
   }
 
   // GET Products (Scoped to current vendor)
