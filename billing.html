@@ -206,40 +206,38 @@
       <div class="lg:col-span-7 space-y-4">
         
         <!-- Customer Details Card -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Customer Details</span>
-            <div class="flex items-center gap-3 text-xs">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="customer-type" value="cash" checked onchange="toggleCustomerType()" class="text-emerald-600 focus:ring-emerald-500">
-                <span class="font-medium text-slate-700 dark:text-slate-300">Cash Customer</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="customer-type" value="khata" onchange="toggleCustomerType()" class="text-emerald-600 focus:ring-emerald-500">
-                <span class="font-medium text-slate-700 dark:text-slate-300">Farmer Khata</span>
-              </label>
+            <div class="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+              <button type="button" id="cust-tab-cash" onclick="setCustomerType('cash')" class="px-3 py-1 rounded-md font-semibold transition cursor-pointer bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs">
+                Cash Customer
+              </button>
+              <button type="button" id="cust-tab-khata" onclick="setCustomerType('khata')" class="px-3 py-1 rounded-md font-medium transition cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                Farmer Khata
+              </button>
             </div>
+          </div>
+
+          <div id="khata-picker-div" class="hidden p-3 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-semibold text-emerald-800 dark:text-emerald-400">Select Registered Farmer</label>
+              <a href="/khata" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium">+ Manage Khata</a>
+            </div>
+            <select id="farmer-dropdown" onchange="selectKhataFarmer(this.value)" class="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-emerald-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-emerald-300 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="">-- Choose a registered farmer --</option>
+            </select>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div id="cust-name-wrapper">
               <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Customer / Farmer Name</label>
-              <input type="text" id="cust-name-input" value="Walk-in Cash Customer" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+              <input type="text" id="cust-name-input" value="" placeholder="Walk-in Cash Customer (or type name)" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none transition">
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mobile No. (Optional)</label>
               <input type="tel" id="cust-phone-input" placeholder="9876543210" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none transition font-mono">
             </div>
-          </div>
-
-          <div id="khata-picker-div" class="hidden mt-3 pt-3 border-t border-dashed border-slate-200 dark:border-slate-800">
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-medium text-emerald-800 dark:text-emerald-400">Select Registered Farmer:</label>
-              <a href="/khata" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium">+ Manage Khata</a>
-            </div>
-            <select id="farmer-dropdown" onchange="selectKhataFarmer(this.value)" class="w-full px-3 py-2 text-sm bg-emerald-50/50 dark:bg-slate-800 border border-emerald-200 dark:border-slate-700 rounded-lg text-emerald-950 dark:text-emerald-300 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="">-- No farmers registered yet --</option>
-            </select>
           </div>
         </div>
 
@@ -535,21 +533,39 @@
       });
     }
 
-    function toggleCustomerType() {
-      const type = document.querySelector('input[name="customer-type"]:checked').value;
+    let selectedCustomerType = 'cash';
+
+    function setCustomerType(type) {
+      selectedCustomerType = type;
+      const cashTab = document.getElementById('cust-tab-cash');
+      const khataTab = document.getElementById('cust-tab-khata');
       const khataDiv = document.getElementById('khata-picker-div');
       const nameInput = document.getElementById('cust-name-input');
       const phoneInput = document.getElementById('cust-phone-input');
+      const dropdown = document.getElementById('farmer-dropdown');
+
+      const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-emerald-700', 'dark:text-emerald-400', 'font-semibold', 'shadow-xs'];
+      const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'font-medium', 'hover:text-slate-900', 'dark:hover:text-white'];
 
       if (type === 'khata') {
+        khataTab.classList.add(...activeClasses);
+        khataTab.classList.remove(...inactiveClasses);
+        cashTab.classList.remove(...activeClasses);
+        cashTab.classList.add(...inactiveClasses);
         khataDiv.classList.remove('hidden');
         nameInput.value = '';
-        nameInput.placeholder = 'Select from dropdown or type name';
+        nameInput.placeholder = 'Pick a farmer above or type name';
         phoneInput.value = '';
         setPaymentMode('Credit');
       } else {
+        cashTab.classList.add(...activeClasses);
+        cashTab.classList.remove(...inactiveClasses);
+        khataTab.classList.remove(...activeClasses);
+        khataTab.classList.add(...inactiveClasses);
         khataDiv.classList.add('hidden');
-        nameInput.value = 'Walk-in Cash Customer';
+        if (dropdown) dropdown.value = '';
+        nameInput.value = '';
+        nameInput.placeholder = 'Walk-in Cash Customer (or type name)';
         phoneInput.value = '';
         setPaymentMode('Cash');
       }
@@ -778,7 +794,7 @@
         return;
       }
 
-      const custType = document.querySelector('input[name="customer-type"]:checked').value;
+      const custType = selectedCustomerType;
       const custName = document.getElementById('cust-name-input').value.trim() || 'Walk-in Cash Customer';
       const custPhone = document.getElementById('cust-phone-input').value.trim() || '';
 
