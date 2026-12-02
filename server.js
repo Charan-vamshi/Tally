@@ -463,15 +463,36 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // DELETE Company
+  // DELETE Company (Blocked if any products or bills use it)
   if (pathname.match(/^\/api\/companies\/(\d+)$/) && req.method === 'DELETE') {
     if (!pool) return sendJson({ error: 'DB not connected' }, 500);
     const vId = getVendorId();
     const effectiveVendor = vId > 0 ? vId : 1;
     const id = pathname.split('/')[3];
-    const r = await pool.query('DELETE FROM companies WHERE id = $1 AND vendor_id = $2 RETURNING id, name, code', [id, effectiveVendor]);
-    if (r.rows.length === 0) return sendJson({ error: 'Company not found' }, 404);
-    return sendJson({ success: true, deleted: r.rows[0] });
+
+    const compRes = await pool.query('SELECT id, name, code FROM companies WHERE id = $1 AND vendor_id = $2', [id, effectiveVendor]);
+    if (compRes.rows.length === 0) return sendJson({ error: 'Company not found' }, 404);
+    const comp = compRes.rows[0];
+
+    const prodCheck = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM products WHERE vendor_id = $1 AND (company_id = $2 OR UPPER(COALESCE(company_code, '')) = UPPER($3))",
+      [effectiveVendor, comp.id, comp.code]
+    );
+    const invCheck = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM invoices WHERE vendor_id = $1 AND EXISTS (SELECT 1 FROM jsonb_array_elements(items) elem WHERE UPPER(COALESCE(elem->>'name', '')) LIKE '% - ' || UPPER($2))",
+      [effectiveVendor, comp.code]
+    );
+
+    const prodCount = prodCheck.rows[0].cnt;
+    const invCount = invCheck.rows[0].cnt;
+    if (prodCount > 0 || invCount > 0) {
+      return sendJson({
+        error: `Cannot delete "${comp.name}" (${comp.code}): used by ${prodCount} product(s) and ${invCount} bill(s).`
+      }, 409);
+    }
+
+    await pool.query('DELETE FROM companies WHERE id = $1 AND vendor_id = $2', [id, effectiveVendor]);
+    return sendJson({ success: true, deleted: comp });
   }
 
   // GET Products (Scoped to current vendor)
