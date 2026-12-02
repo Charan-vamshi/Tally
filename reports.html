@@ -191,11 +191,16 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
     <!-- Day Summary Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
       <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <p id="report-sales-label" class="text-xs font-medium text-slate-500 dark:text-slate-400">Today's Total Sales</p>
         <p id="report-total-sales" class="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1">₹0.00</p>
         <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Gross revenue</span>
+      </div>
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 shadow-sm">
+        <p id="report-profit-label" class="text-xs font-medium text-emerald-700 dark:text-emerald-400">Total Profit</p>
+        <p id="report-total-profit" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-1">₹0.00</p>
+        <span class="text-[11px] text-slate-500 dark:text-slate-400">FIFO Cost vs Selling</span>
       </div>
       <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total GST Collected</p>
@@ -412,7 +417,7 @@
     const currentUser = requireAuth('MANAGER');
     let invoices = [];
     let currentFilteredInvoices = [];
-    let todaySummary = { totalSales: 0, totalGst: 0, credit: 0, count: 0 };
+    let todaySummary = { totalSales: 0, totalProfit: 0, totalGst: 0, credit: 0, count: 0 };
 
     function getIstDateKey(ts) {
       return new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -420,13 +425,17 @@
 
     function applySummaryToCards(rep, isFilteredRange = false) {
       document.getElementById('report-total-sales').textContent = `₹${parseFloat(rep.totalSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      const profitEl = document.getElementById('report-total-profit');
+      if (profitEl) profitEl.textContent = `₹${parseFloat(rep.totalProfit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
       document.getElementById('report-total-gst').textContent = `₹${parseFloat(rep.totalGst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
       document.getElementById('report-credit-sales').textContent = `₹${parseFloat(rep.credit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
       document.getElementById('report-invoice-count').textContent = rep.count || 0;
 
       const salesLabel = document.getElementById('report-sales-label');
+      const profitLabel = document.getElementById('report-profit-label');
       const countSub = document.getElementById('report-count-sub');
       if (salesLabel) salesLabel.textContent = isFilteredRange ? 'Selected Period Sales' : "Today's Total Sales";
+      if (profitLabel) profitLabel.textContent = isFilteredRange ? 'Selected Period Profit' : "Today's Profit";
       if (countSub) countSub.textContent = isFilteredRange ? 'Filtered transactions' : "Today's transactions";
     }
 
@@ -488,7 +497,7 @@
       renderInvoices(filtered, q || (hasDateRange ? 'selected dates' : ''));
 
       if (hasDateRange) {
-        let totalSales = 0, totalGst = 0, credit = 0, count = 0;
+        let totalSales = 0, totalProfit = 0, totalGst = 0, credit = 0, count = 0;
         filtered.forEach(inv => {
           if (inv.status === 'CANCELLED') return;
           const gt = parseFloat(inv.grand_total || 0);
@@ -496,9 +505,19 @@
           totalSales += gt;
           totalGst += gst;
           if (inv.payment_mode === 'Credit') credit += gt;
+
+          const items = Array.isArray(inv.items) ? inv.items : JSON.parse(inv.items || '[]');
+          items.forEach(item => {
+            const rev = (parseFloat(item.rate) || 0) * (parseFloat(item.qty) || 0);
+            const cost = item.costTotal !== undefined
+              ? parseFloat(item.costTotal || 0)
+              : (parseFloat(item.purchasePrice || 0) * (parseFloat(item.qty) || 0));
+            totalProfit += (rev - cost);
+          });
+
           count++;
         });
-        applySummaryToCards({ totalSales, totalGst, credit, count }, true);
+        applySummaryToCards({ totalSales, totalProfit, totalGst, credit, count }, true);
       } else {
         applySummaryToCards(todaySummary, false);
       }

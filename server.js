@@ -153,6 +153,16 @@ async function initDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      -- FIFO Stock Cost Batches
+      CREATE TABLE IF NOT EXISTS stock_batches (
+        id SERIAL PRIMARY KEY,
+        product_id INT NOT NULL,
+        remaining_qty INT NOT NULL DEFAULT 0,
+        cost_price NUMERIC(10, 2) NOT NULL DEFAULT 0,
+        vendor_id INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
       ALTER TABLE products ADD COLUMN IF NOT EXISTS company_id INT;
       ALTER TABLE products ADD COLUMN IF NOT EXISTS company_code VARCHAR(10);
 
@@ -204,6 +214,15 @@ async function initDatabase() {
       await client.query("INSERT INTO system_migrations (key) VALUES ('wipe_stocks_and_bills_20261202')");
       console.log('Successfully wiped all stocks, stock adjustments, and bills across all accounts.');
     }
+
+    // Backfill FIFO batches for any existing stock that has no batch rows yet
+    await client.query(`
+      INSERT INTO stock_batches (product_id, remaining_qty, cost_price, vendor_id)
+      SELECT p.id, p.stock, COALESCE(p.purchase_price, 0), COALESCE(p.vendor_id, 1)
+      FROM products p
+      WHERE p.stock > 0
+        AND NOT EXISTS (SELECT 1 FROM stock_batches sb WHERE sb.product_id = p.id)
+    `);
     await client.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_vendor_invoice_no ON invoices (vendor_id, invoice_no)");
 
     client.release();
@@ -214,6 +233,31 @@ async function initDatabase() {
 }
 
 initDatabase();
+
+// Consume FIFO batches oldest-first and return total cost for the consumed qty
+async function consumeFifoBatches(db, productId, qtyNeeded, fallbackCp, vendorId) {
+  let remainingToTake = parseInt(qtyNeeded || 0, 10);
+  if (remainingToTake <= 0) return 0;
+
+  const batchesRes = await db.query(
+    'SELECT id, remaining_qty, cost_price FROM stock_batches WHERE product_id = $1 AND vendor_id = $2 AND remaining_qty > 0 ORDER BY created_at ASC, id ASC',
+    [productId, vendorId]
+  );
+
+  let totalCost = 0;
+  for (const batch of batchesRes.rows) {
+    if (remainingToTake <= 0) break;
+    const take = Math.min(remainingToTake, batch.remaining_qty);
+    totalCost += take * parseFloat(batch.cost_price || 0);
+    await db.query('UPDATE stock_batches SET remaining_qty = remaining_qty - $1 WHERE id = $2', [take, batch.id]);
+    remainingToTake -= take;
+  }
+
+  if (remainingToTake > 0) {
+    totalCost += remainingToTake * parseFloat(fallbackCp || 0);
+  }
+  return parseFloat(totalCost.toFixed(2));
+}
 
 // Helper to parse JSON body
 function getBody(req) {
@@ -566,6 +610,10 @@ const server = http.createServer(async (req, res) => {
         existingProduct.id,
         effectiveVendor
       ]);
+      await pool.query(
+        'INSERT INTO stock_batches (product_id, remaining_qty, cost_price, vendor_id) VALUES ($1, $2, $3, $4)',
+        [existingProduct.id, inwardQty, purchasePrice, effectiveVendor]
+      );
       return sendJson({ merged: true, product: updateRes.rows[0] });
     } else {
       // New product
@@ -587,6 +635,10 @@ const server = http.createServer(async (req, res) => {
         companyId,
         companyCode
       ]);
+      await pool.query(
+        'INSERT INTO stock_batches (product_id, remaining_qty, cost_price, vendor_id) VALUES ($1, $2, $3, $4)',
+        [insertRes.rows[0].id, inwardQty, purchasePrice, effectiveVendor]
+      );
       return sendJson({ merged: false, product: insertRes.rows[0] }, 201);
     }
   }
@@ -657,6 +709,8 @@ const server = http.createServer(async (req, res) => {
       [qty, id, effectiveVendor]
     );
     if (updateRes.rows.length === 0) return sendJson({ error: 'Product not found' }, 404);
+
+    await consumeFifoBatches(pool, id, qty, updateRes.rows[0].purchasePrice, effectiveVendor);
 
     // Record adjustment entry in log
     await pool.query(
@@ -878,24 +932,41 @@ const server = http.createServer(async (req, res) => {
       `, [currentVendor]);
       const nextSeq = parseInt(seqRes.rows[0].next_seq, 10);
       const invoiceNo = `INV-${String(nextSeq).padStart(3, '0')}`;
-      
+
+      // Consume FIFO stock batches and attach costTotal to each item snapshot
+      const enrichedItems = [];
+      for (const item of (b.items || [])) {
+        const qty = parseInt(item.qty || 0, 10);
+        let prodRow = null;
+        if (item.id) {
+          const pr = await client.query('SELECT id, purchase_price FROM products WHERE id = $1 AND vendor_id = $2', [item.id, currentVendor]);
+          prodRow = pr.rows[0] || null;
+        } else if (item.name) {
+          const pr = await client.query('SELECT id, purchase_price FROM products WHERE LOWER(name) = LOWER($1) AND vendor_id = $2', [item.name, currentVendor]);
+          prodRow = pr.rows[0] || null;
+        }
+
+        let costTotal = 0;
+        if (prodRow && qty > 0) {
+          costTotal = await consumeFifoBatches(client, prodRow.id, qty, prodRow.purchase_price, currentVendor);
+          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2 AND vendor_id = $3', [qty, prodRow.id, currentVendor]);
+        }
+        enrichedItems.push({
+          ...item,
+          costTotal,
+          purchasePrice: qty > 0 ? parseFloat((costTotal / qty).toFixed(2)) : 0
+        });
+      }
+
       const invQuery = `
         INSERT INTO invoices (invoice_no, customer_type, customer_name, customer_phone, payment_mode, subtotal, cgst, sgst, grand_total, items, vendor_id)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
       `;
       const invRes = await client.query(invQuery, [
         invoiceNo, b.customerType, b.customerName, b.customerPhone,
-        b.paymentMode, b.subtotal, b.cgst, b.sgst, b.grandTotal, JSON.stringify(b.items),
+        b.paymentMode, b.subtotal, b.cgst, b.sgst, b.grandTotal, JSON.stringify(enrichedItems),
         currentVendor
       ]);
-
-      for (const item of b.items) {
-        if (item.id) {
-          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2 AND vendor_id = $3', [item.qty, item.id, currentVendor]);
-        } else if (item.name) {
-          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE LOWER(name) = LOWER($2) AND vendor_id = $3', [item.qty, item.name, currentVendor]);
-        }
-      }
 
       if (b.paymentMode === 'Credit' && b.customerType === 'khata') {
         const lastTx = `Today (Credit +₹${b.grandTotal})`;
@@ -945,15 +1016,16 @@ const server = http.createServer(async (req, res) => {
       // 1. Mark status as CANCELLED
       await client.query("UPDATE invoices SET status = 'CANCELLED' WHERE id = $1", [id]);
 
-      // 2. Reverse stock deductions back to products
+      // 2. Reverse stock deductions back to products & FIFO batches
       const items = Array.isArray(inv.items) ? inv.items : JSON.parse(inv.items || '[]');
+      const invVendor = inv.vendor_id || (vId > 0 ? vId : 1);
       for (const item of items) {
         if (item.id && item.qty) {
-          if (vId > 0) {
-            await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2 AND vendor_id = $3', [item.qty, item.id, vId]);
-          } else {
-            await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2', [item.qty, item.id]);
-          }
+          await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2 AND vendor_id = $3', [item.qty, item.id, invVendor]);
+          await client.query(
+            'INSERT INTO stock_batches (product_id, remaining_qty, cost_price, vendor_id) VALUES ($1, $2, $3, $4)',
+            [item.id, item.qty, parseFloat(item.purchasePrice || 0), invVendor]
+          );
         }
       }
 
@@ -985,7 +1057,7 @@ const server = http.createServer(async (req, res) => {
 
   // GET Real Reports (Scoped to current vendor)
   if (pathname === '/api/reports' && req.method === 'GET') {
-    if (!pool) return sendJson({ totalSales: 0, totalGst: 0, cash: 0, upi: 0, card: 0, credit: 0, count: 0 });
+    if (!pool) return sendJson({ totalSales: 0, totalGst: 0, totalProfit: 0, cash: 0, upi: 0, card: 0, credit: 0, count: 0 });
     try {
       const vId = getVendorId();
       const whereClause = vId > 0
@@ -1003,10 +1075,25 @@ const server = http.createServer(async (req, res) => {
           COUNT(*) as count
         FROM invoices ${whereClause};
       `, params);
+
+      const itemsRes = await pool.query(`SELECT items FROM invoices ${whereClause};`, params);
+      let totalProfit = 0;
+      for (const r of itemsRes.rows) {
+        const list = Array.isArray(r.items) ? r.items : JSON.parse(r.items || '[]');
+        for (const item of list) {
+          const rev = (parseFloat(item.rate) || 0) * (parseFloat(item.qty) || 0);
+          const cost = item.costTotal !== undefined
+            ? parseFloat(item.costTotal || 0)
+            : (parseFloat(item.purchasePrice || 0) * (parseFloat(item.qty) || 0));
+          totalProfit += (rev - cost);
+        }
+      }
+
       const row = invRes.rows[0];
       return sendJson({
         totalSales: parseFloat(row.total_sales || 0),
         totalGst: parseFloat(row.total_gst || 0),
+        totalProfit: parseFloat(totalProfit.toFixed(2)),
         cash: parseFloat(row.cash || 0),
         upi: parseFloat(row.upi || 0),
         card: parseFloat(row.card || 0),
@@ -1015,7 +1102,7 @@ const server = http.createServer(async (req, res) => {
       });
     } catch (err) {
       console.error('Reports query error:', err.message);
-      return sendJson({ totalSales: 0, totalGst: 0, cash: 0, upi: 0, card: 0, credit: 0, count: 0 });
+      return sendJson({ totalSales: 0, totalGst: 0, totalProfit: 0, cash: 0, upi: 0, card: 0, credit: 0, count: 0 });
     }
   }
 
