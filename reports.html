@@ -227,12 +227,18 @@
           <p class="text-xs text-slate-500 dark:text-slate-400">Review bills, filter by date range, reprint tax invoices, or cancel unwanted transactions.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 justify-end">
-          <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
+          <select id="report-range-select" onchange="onRangeSelectChange()" class="px-3 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+            <option value="today" selected>Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="all">All Time</option>
+            <option value="custom">Custom Range</option>
+          </select>
+          <div id="custom-date-box" class="hidden flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
             <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">From</span>
             <input type="date" id="report-from-date" onchange="filterInvoices()" class="text-xs font-mono bg-transparent text-slate-900 dark:text-white outline-none">
             <span class="text-[11px] text-slate-400 font-medium pl-1">To</span>
             <input type="date" id="report-to-date" onchange="filterInvoices()" class="text-xs font-mono bg-transparent text-slate-900 dark:text-white outline-none">
-            <button type="button" id="btn-clear-dates" onclick="resetDateFilter()" class="hidden ml-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer">Clear</button>
           </div>
           <div class="relative w-full sm:w-56">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2"></i>
@@ -463,20 +469,52 @@
       }
     }
 
-    function resetDateFilter() {
-      document.getElementById('report-from-date').value = '';
-      document.getElementById('report-to-date').value = '';
+    function getRangeDates(rangeType) {
+      const todayStr = getIstDateKey(new Date());
+      if (rangeType === 'today') {
+        return { fromDate: todayStr, toDate: todayStr, label: "Today's", sub: "Today's transactions" };
+      }
+      if (rangeType === 'week') {
+        const d = new Date(todayStr + 'T00:00:00Z');
+        const day = d.getUTCDay();
+        const diff = day === 0 ? 6 : day - 1;
+        d.setUTCDate(d.getUTCDate() - diff);
+        return { fromDate: d.toISOString().slice(0, 10), toDate: todayStr, label: 'This Week', sub: 'This week transactions' };
+      }
+      if (rangeType === 'month') {
+        return { fromDate: todayStr.slice(0, 8) + '01', toDate: todayStr, label: 'This Month', sub: 'This month transactions' };
+      }
+      if (rangeType === 'all') {
+        return { fromDate: '', toDate: '', label: 'All-Time', sub: 'All transactions' };
+      }
+      return {
+        fromDate: document.getElementById('report-from-date')?.value || '',
+        toDate: document.getElementById('report-to-date')?.value || '',
+        label: 'Selected Period',
+        sub: 'Filtered transactions'
+      };
+    }
+
+    function onRangeSelectChange() {
+      const range = document.getElementById('report-range-select')?.value || 'today';
+      const customBox = document.getElementById('custom-date-box');
+      if (customBox) customBox.classList.toggle('hidden', range !== 'custom');
+
+      if (range === 'custom') {
+        const todayStr = getIstDateKey(new Date());
+        const fromInput = document.getElementById('report-from-date');
+        const toInput = document.getElementById('report-to-date');
+        if (fromInput && !fromInput.value) fromInput.value = todayStr;
+        if (toInput && !toInput.value) toInput.value = todayStr;
+      }
       filterInvoices();
     }
 
     function filterInvoices() {
       const q = (document.getElementById('invoice-search-input')?.value || '').toLowerCase().trim();
-      const fromDate = document.getElementById('report-from-date')?.value || '';
-      const toDate = document.getElementById('report-to-date')?.value || '';
-      const clearBtn = document.getElementById('btn-clear-dates');
+      const range = document.getElementById('report-range-select')?.value || 'today';
+      const { fromDate, toDate, label, sub } = getRangeDates(range);
       const hasDateRange = Boolean(fromDate || toDate);
-
-      if (clearBtn) clearBtn.classList.toggle('hidden', !hasDateRange);
 
       const filtered = invoices.filter(inv => {
         if (hasDateRange) {
@@ -494,33 +532,41 @@
       });
 
       currentFilteredInvoices = filtered;
-      renderInvoices(filtered, q || (hasDateRange ? 'selected dates' : ''));
+      renderInvoices(filtered, q || (range !== 'all' ? label : ''));
 
-      if (hasDateRange) {
-        let totalSales = 0, totalProfit = 0, totalGst = 0, credit = 0, count = 0;
-        filtered.forEach(inv => {
-          if (inv.status === 'CANCELLED') return;
-          const gt = parseFloat(inv.grand_total || 0);
-          const gst = parseFloat(inv.cgst || 0) + parseFloat(inv.sgst || 0);
-          totalSales += gt;
-          totalGst += gst;
-          if (inv.payment_mode === 'Credit') credit += gt;
-
-          const items = Array.isArray(inv.items) ? inv.items : JSON.parse(inv.items || '[]');
-          items.forEach(item => {
-            const rev = (parseFloat(item.rate) || 0) * (parseFloat(item.qty) || 0);
-            const cost = item.costTotal !== undefined
-              ? parseFloat(item.costTotal || 0)
-              : (parseFloat(item.purchasePrice || 0) * (parseFloat(item.qty) || 0));
-            totalProfit += (rev - cost);
-          });
-
-          count++;
-        });
-        applySummaryToCards({ totalSales, totalProfit, totalGst, credit, count }, true);
-      } else {
+      if (range === 'today' && !q) {
         applySummaryToCards(todaySummary, false);
+        return;
       }
+
+      let totalSales = 0, totalProfit = 0, totalGst = 0, credit = 0, count = 0;
+      filtered.forEach(inv => {
+        if (inv.status === 'CANCELLED') return;
+        const gt = parseFloat(inv.grand_total || 0);
+        const gst = parseFloat(inv.cgst || 0) + parseFloat(inv.sgst || 0);
+        totalSales += gt;
+        totalGst += gst;
+        if (inv.payment_mode === 'Credit') credit += gt;
+
+        const items = Array.isArray(inv.items) ? inv.items : JSON.parse(inv.items || '[]');
+        items.forEach(item => {
+          const rev = (parseFloat(item.rate) || 0) * (parseFloat(item.qty) || 0);
+          const cost = item.costTotal !== undefined
+            ? parseFloat(item.costTotal || 0)
+            : (parseFloat(item.purchasePrice || 0) * (parseFloat(item.qty) || 0));
+          totalProfit += (rev - cost);
+        });
+
+        count++;
+      });
+
+      applySummaryToCards({ totalSales, totalProfit, totalGst, credit, count }, range !== 'today');
+      const salesLabel = document.getElementById('report-sales-label');
+      const profitLabel = document.getElementById('report-profit-label');
+      const countSub = document.getElementById('report-count-sub');
+      if (salesLabel) salesLabel.textContent = `${label} Total Sales`;
+      if (profitLabel) profitLabel.textContent = `${label} Profit`;
+      if (countSub) countSub.textContent = sub;
     }
 
     function renderInvoices(list = invoices, searchActive = '') {
@@ -708,9 +754,7 @@
 
     function exportInvoicesToCSV() {
       let csv = "Invoice No,Date,Customer Name,Customer Type,Payment Mode,Subtotal,CGST,SGST,Grand Total,Status\n";
-      const listToExport = currentFilteredInvoices.length > 0 || document.getElementById('report-from-date').value || document.getElementById('report-to-date').value || document.getElementById('invoice-search-input').value
-        ? currentFilteredInvoices
-        : invoices;
+      const listToExport = currentFilteredInvoices;
       listToExport.forEach(inv => {
         csv += `"${inv.invoice_no}","${getIstDateKey(inv.created_at)}","${inv.customer_name}","${inv.customer_type}","${inv.payment_mode}","${inv.subtotal}","${inv.cgst}","${inv.sgst}","${inv.grand_total}","${inv.status}"\n`;
       });
